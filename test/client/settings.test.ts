@@ -27,9 +27,9 @@ describe("Farbschema", () => {
 
   it("ungültige gespeicherte Werte fallen auf den Standard zurück", () => {
     const s = memoryStorage();
-    s.setItem("pixelcycles.colors", JSON.stringify({ background: 99, border: "x", players: [1, -1] }));
+    s.setItem("pixycles.colors", JSON.stringify({ background: 99, border: "x", players: [1, -1] }));
     expect(loadScheme(s)).toEqual({ ...DEFAULT_SCHEME, players: [1, ...DEFAULT_SCHEME.players.slice(1)] });
-    s.setItem("pixelcycles.colors", "{kaputt");
+    s.setItem("pixycles.colors", "{kaputt");
     expect(loadScheme(s)).toEqual(DEFAULT_SCHEME);
     expect(loadScheme(undefined)).toEqual(DEFAULT_SCHEME);
   });
@@ -56,7 +56,7 @@ describe("Tastenbelegung", () => {
 
   it("gleiche Taste für beide Richtungen wird verworfen", () => {
     const s = memoryStorage();
-    s.setItem("pixelcycles.keys", JSON.stringify({ left: "KeyA", right: "KeyA" }));
+    s.setItem("pixycles.keys", JSON.stringify({ left: "KeyA", right: "KeyA" }));
     expect(loadKeys(s)).toEqual(DEFAULT_KEYS);
   });
 

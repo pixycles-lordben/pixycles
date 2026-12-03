@@ -7,8 +7,8 @@ export interface KeyBindings {
 
 export const DEFAULT_KEYS: KeyBindings = { left: "ArrowLeft", right: "ArrowRight" };
 
-const KEYS_KEY = "pixelcycles.keys";
-const NAME_KEY = "pixelcycles.name";
+const KEYS_KEY = "pixycles.keys";
+const NAME_KEY = "pixycles.name";
 
 type Store = Pick<Storage, "getItem" | "setItem"> | undefined;
 

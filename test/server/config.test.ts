@@ -12,8 +12,8 @@ describe("Config", () => {
     expect(Object.keys(example.game!).sort()).toEqual(Object.keys(defaults.game).sort());
   });
 
-  it("loadConfig liest die Datei aus PIXELCYCLES_CONFIG; PORT überschreibt den Port", () => {
-    const cfg = loadConfig({ PIXELCYCLES_CONFIG: "config.example.json", PORT: "9001" });
+  it("loadConfig liest die Datei aus PIXYCLES_CONFIG; PORT überschreibt den Port", () => {
+    const cfg = loadConfig({ PIXYCLES_CONFIG: "config.example.json", PORT: "9001" });
     expect(cfg.server.port).toBe(9001);
     expect(cfg.game.width).toBe(320);
   });

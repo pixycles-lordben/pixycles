@@ -38,7 +38,7 @@ export const DEFAULT_SCHEME: ColorScheme = {
   players: [7, 1, 13, 2, 3, 6],
 };
 
-const STORAGE_KEY = "pixelcycles.colors";
+const STORAGE_KEY = "pixycles.colors";
 
 const isIndex = (v: unknown): v is number => Number.isInteger(v) && (v as number) >= 0 && (v as number) < PALETTE_SIZE;
 

@@ -10,9 +10,9 @@ let server: RunningServer;
 let base: string;
 
 beforeAll(async () => {
-  dir = mkdtempSync(join(tmpdir(), "pixelcycles-static-"));
+  dir = mkdtempSync(join(tmpdir(), "pixycles-static-"));
   mkdirSync(join(dir, "client", "assets"), { recursive: true });
-  writeFileSync(join(dir, "client", "index.html"), "<!doctype html><title>PIXELCYCLES</title>");
+  writeFileSync(join(dir, "client", "index.html"), "<!doctype html><title>PIXYCLES</title>");
   writeFileSync(join(dir, "client", "assets", "app-123.js"), "console.log(1)");
   writeFileSync(join(dir, "secret.txt"), "geheim");
   server = await createGameServer(makeFullConfig({ server: { staticDir: join(dir, "client") } }), 0);
@@ -29,7 +29,7 @@ describe("Client-Dateien", () => {
     const res = await fetch(`${base}/?room=ABCD`);
     expect(res.status).toBe(200);
     expect(res.headers.get("content-type")).toContain("text/html");
-    expect(await res.text()).toContain("PIXELCYCLES");
+    expect(await res.text()).toContain("PIXYCLES");
   });
 
   it("Assets mit Hash werden lange gecacht", async () => {

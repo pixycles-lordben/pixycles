@@ -93,7 +93,7 @@ function settings(v: ViewState, a: Actions): Node[] {
 }
 
 function title(): Node[] {
-  return [blank(), h("div", { class: "title center" }, "PIXELCYCLES"), blank()];
+  return [blank(), h("div", { class: "title center" }, "PIXYCLES"), blank()];
 }
 
 function errorRow(v: ViewState): Node {

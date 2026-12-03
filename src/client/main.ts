@@ -37,7 +37,7 @@ interface SavedSession {
   id: string;
   token: string;
 }
-const SESSION_KEY = "pixelcycles.session";
+const SESSION_KEY = "pixycles.session";
 const tabStore = (() => {
   try {
     return window.sessionStorage;

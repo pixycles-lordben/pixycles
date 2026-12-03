@@ -50,13 +50,13 @@ export function makeFullConfig(file: ConfigFile = {}): FullConfig {
 }
 
 /**
- * Lädt die Config: optional eine JSON-Datei (Pfad aus PIXELCYCLES_CONFIG),
+ * Lädt die Config: optional eine JSON-Datei (Pfad aus PIXYCLES_CONFIG),
  * danach überschreibt die Umgebungsvariable PORT den Port.
  */
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): FullConfig {
   let file: ConfigFile = {};
-  if (env.PIXELCYCLES_CONFIG) {
-    file = JSON.parse(readFileSync(env.PIXELCYCLES_CONFIG, "utf8")) as ConfigFile;
+  if (env.PIXYCLES_CONFIG) {
+    file = JSON.parse(readFileSync(env.PIXYCLES_CONFIG, "utf8")) as ConfigFile;
   }
   if (env.PORT) file = { ...file, server: { ...file.server, port: Number(env.PORT) } };
   return makeFullConfig(file);

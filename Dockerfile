@@ -1,6 +1,6 @@
-# PIXELCYCLES: ein Container für Spielserver und Client.
-# Bauen:   docker build -t pixelcycles .
-# Starten: docker run -p 8080:8080 pixelcycles
+# PIXYCLES: ein Container für Spielserver und Client.
+# Bauen:   docker build -t pixycles .
+# Starten: docker run -p 8080:8080 pixycles
 
 # ---- Build: Client (Vite) und Server (tsc) ----
 FROM node:26-alpine AS build

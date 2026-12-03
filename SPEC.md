@@ -2,7 +2,7 @@
 
 Baue ein Online-Multiplayer-Spiel für 2 bis 6 Spieler im Browser. Das Spielprinzip
 ist eine Hommage an "Ultimate Tron II" (C64). Code, Grafiken, Texte und Sounds des
-Originals werden NICHT übernommen. Eigener Titel (nicht "Tron"): Arbeitstitel "PIXELCYCLES".
+Originals werden NICHT übernommen. Eigener Titel (nicht "Tron"): Arbeitstitel "PIXYCLES".
 
 ## Stack
 

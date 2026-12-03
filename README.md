@@ -1,4 +1,4 @@
-# PIXELCYCLES
+# PIXYCLES
 
 Online-Lightcycle-Spiel für 2 bis 6 Spieler im Browser – eine Hommage an das Spielprinzip
 von „Ultimate Tron II“ (C64, 1989). Code, Grafik und Texte sind eigenständig; vom Original
@@ -45,15 +45,15 @@ npm run start:server # http://localhost:8080
 ## Docker
 
 ```sh
-docker build -t pixelcycles .
-docker run -p 8080:8080 pixelcycles
+docker build -t pixycles .
+docker run -p 8080:8080 pixycles
 ```
 
 Eigene Einstellungen per Config-Datei:
 
 ```sh
 docker run -p 8080:8080 -v ./config.json:/app/config.json:ro \
-  -e PIXELCYCLES_CONFIG=/app/config.json pixelcycles
+  -e PIXYCLES_CONFIG=/app/config.json pixycles
 ```
 
 Health-Check: `GET /health`.
@@ -61,7 +61,7 @@ Health-Check: `GET /health`.
 ## Konfiguration
 
 Alle Werte mit Standard stehen in [`config.example.json`](config.example.json). Die Datei wird
-über die Umgebungsvariable `PIXELCYCLES_CONFIG` geladen; `PORT` überschreibt den Port.
+über die Umgebungsvariable `PIXYCLES_CONFIG` geladen; `PORT` überschreibt den Port.
 
 | Bereich | Wichtige Werte |
 | --- | --- |
