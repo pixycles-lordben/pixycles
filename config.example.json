@@ -1,0 +1,26 @@
+{
+  "game": {
+    "width": 320,
+    "height": 200,
+    "tickRate": 60,
+    "inputDelayTicks": 0,
+    "inputBufferSize": 8,
+    "startInset": 32,
+    "explosion": {
+      "particleCount": 32,
+      "minRange": 3,
+      "maxRange": 24,
+      "particleStopsAtWall": false
+    }
+  },
+  "server": {
+    "port": 8080,
+    "roundStartDelayMs": 1500,
+    "scoreTimeoutMs": 15000,
+    "maxPlayersPerRoom": 6,
+    "maxRooms": 500,
+    "heartbeatMs": 10000,
+    "reconnectGraceMs": 60000,
+    "staticDir": "dist/client"
+  }
+}

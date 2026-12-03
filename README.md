@@ -1,0 +1,95 @@
+# PIXELCYCLES
+
+Online-Lightcycle-Spiel für 2 bis 6 Spieler im Browser – eine Hommage an das Spielprinzip
+von „Ultimate Tron II“ (C64, 1989). Code, Grafik und Texte sind eigenständig; vom Original
+wurde nichts übernommen. Kein offizielles Produkt, keine Verbindung zu den Rechteinhabern.
+
+Jeder Spieler ist ein Pixel, zieht eine Spur und kann nur links oder rechts abbiegen.
+Wer in eine Wand fährt, explodiert – und die Explosion reißt Löcher in Spuren und Rand.
+Wer durch ein Loch im Rand entkommt, beendet die Runde sofort.
+
+## Spielen
+
+1. Namen eingeben, **CREATE ROOM** – oder Raum-Code eingeben und **JOIN**
+   (ein Link mit `?room=CODE` füllt den Code aus; **COPY LINK** in der Lobby).
+2. **READY** drücken. Der Host kann freie Plätze mit **+BOT** auffüllen und startet mit **START**,
+   sobald mindestens 2 bereit sind.
+3. Steuerung:
+   - Tastatur: Pfeil links / Pfeil rechts (in der Lobby änderbar)
+   - Touch: linke bzw. rechte Bildschirmhälfte antippen
+4. Scorescreen: beliebige Taste (oder Tippen) für die nächste Runde. Host: ESC zurück zur Lobby.
+
+Farbschema (Hintergrund, Rand, Spielerfarben) in Intro/Lobby per Klick bzw. F1/F3;
+es wird im Browser gespeichert. Bei Verbindungsabbruch verbindet sich der Client automatisch
+neu (der Spieler fährt bis dahin geradeaus); auch ein Neuladen des Tabs führt zurück ins Spiel.
+
+## Entwicklung
+
+Voraussetzung: Node.js 22 oder neuer.
+
+```sh
+npm install
+npm run dev:server   # Spielserver auf :8080 (WebSocket /ws), lädt bei Änderungen neu
+npm run dev:client   # Vite auf http://localhost:5173, leitet /ws an den Server weiter
+npm test             # Vitest: Spiellogik, Bots, Server, Client-Logik
+npm run typecheck
+```
+
+Produktions-Build und Start ohne Docker:
+
+```sh
+npm run build        # Client nach dist/client, Server nach dist/server
+npm run start:server # http://localhost:8080
+```
+
+## Docker
+
+```sh
+docker build -t pixelcycles .
+docker run -p 8080:8080 pixelcycles
+```
+
+Eigene Einstellungen per Config-Datei:
+
+```sh
+docker run -p 8080:8080 -v ./config.json:/app/config.json:ro \
+  -e PIXELCYCLES_CONFIG=/app/config.json pixelcycles
+```
+
+Health-Check: `GET /health`.
+
+## Konfiguration
+
+Alle Werte mit Standard stehen in [`config.example.json`](config.example.json). Die Datei wird
+über die Umgebungsvariable `PIXELCYCLES_CONFIG` geladen; `PORT` überschreibt den Port.
+
+| Bereich | Wichtige Werte |
+| --- | --- |
+| `game` | Feldgröße (`width`, `height`), `tickRate`, `inputDelayTicks`, Startabstand `startInset` |
+| `game.explosion` | `particleCount`, `minRange`, `maxRange`, `particleStopsAtWall` |
+| `server` | Countdown, Score-Timeout, Raumgröße, `reconnectGraceMs` |
+
+Die Punkteformel steht in [`src/game/scoring.ts`](src/game/scoring.ts) (`DEFAULT_SCORING`).
+
+## Aufbau
+
+| Ordner | Inhalt |
+| --- | --- |
+| `src/game` | Reine Spiellogik ohne Netzwerk: Feld, Bewegung, Kollision, Explosion, Punkte, Bots |
+| `src/shared` | Nachrichtenprotokoll zwischen Client und Server |
+| `src/server` | Räume, Tick-Schleife, WebSocket-Server, Auslieferung des Clients |
+| `src/client` | Canvas-Rendering, Eingabe, Lobby, Scorescreen |
+| `test` | Vitest-Tests (Zufall per festem Seed, damit Explosionen reproduzierbar sind) |
+
+Der Server ist maßgeblich: Er würfelt die Explosionen und schickt den Clients nur das Ergebnis.
+
+## Offene Annahmen
+
+Noch mit dem Original-Verhalten abzugleichen: Feldgröße (320×200) und Geschwindigkeit,
+Startpositionen bei 6 Spielern, Punkteformel.
+
+## Lizenzen
+
+Schrift: [Press Start 2P](https://fonts.google.com/specimen/Press+Start+2P) von CodeMan38,
+SIL Open Font License 1.1 – Lizenztext liegt unter `src/client/public/licenses/` und wird
+mit ausgeliefert.

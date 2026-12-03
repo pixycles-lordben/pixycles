@@ -15,6 +15,7 @@
     "start:server": "node dist/server/main.js"
   },
   "devDependencies": {
+    "@fontsource/press-start-2p": "^5.3.0",
     "@types/node": "^26.6.11",
     "@types/ws": "^8.18.2",
     "tsx": "^4.23.15",
@@ -23,7 +24,6 @@
     "vitest": "^2.1.0"
   },
   "dependencies": {
-    "@fontsource/press-start-2p": "^5.3.0",
     "ws": "^8.23.1"
   }
 }
