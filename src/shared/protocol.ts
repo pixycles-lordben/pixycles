@@ -6,8 +6,11 @@ import type { Dir, Turn } from "../game/direction.js";
 import type { DeathEvent, MoveEvent, PlayerExplosion, RoundResult } from "../game/round.js";
 import type { ScoreRow } from "../game/scoring.js";
 
-export const MAX_NAME_LENGTH = 12;
+/** 8 Zeichen, damit der Scorescreen in 40 Spalten passt (C64-Textbildschirm). */
+export const MAX_NAME_LENGTH = 8;
 export const ROOM_CODE_LENGTH = 4;
+/** WebSocket-Close-Code, wenn eine neue Verbindung dieselbe Sitzung übernimmt. */
+export const CLOSE_REPLACED = 4000;
 /** Ohne leicht verwechselbare Zeichen (I, O). */
 export const ROOM_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ";
 
@@ -26,6 +29,11 @@ export type ClientMessage =
   | { t: "turn"; turn: Turn; seq: number }
   /** Nur Host: zurück in die Lobby (bricht ein laufendes Spiel ab). */
   | { t: "toLobby" }
+  /** Nur Host, nur in der Lobby: Bot auf einen freien Platz setzen / den letzten Bot entfernen. */
+  | { t: "addBot" }
+  | { t: "removeBot" }
+  /** Nach Verbindungsabbruch: mit der ID und dem Token aus `welcome` wieder in den Raum. */
+  | { t: "rejoin"; code: string; id: string; token: string }
   | { t: "leave" };
 
 // ---------- Server -> Client ----------
@@ -35,6 +43,7 @@ export interface RoomMember {
   name: string;
   ready: boolean;
   connected: boolean;
+  bot: boolean;
 }
 
 export interface RoundPlayer {
@@ -56,11 +65,15 @@ export type ErrorCode =
   | "not_host"
   | "not_enough_ready"
   | "wrong_phase"
-  | "server_full";
+  | "server_full"
+  | "rejoin_failed";
 
 export type ServerMessage =
-  /** Antwort auf create/join: Raum-Code und die eigene Spieler-ID. */
-  | { t: "welcome"; code: string; you: string }
+  /**
+   * Antwort auf create/join/rejoin: Raum-Code, eigene Spieler-ID und ein geheimer Token,
+   * mit dem sich der Client nach einem Verbindungsabbruch wieder anmelden kann.
+   */
+  | { t: "welcome"; code: string; you: string; token: string }
   /** Raumzustand; wird bei jeder Änderung an alle im Raum geschickt. */
   | { t: "room"; code: string; phase: Phase; hostId: string; members: RoomMember[]; participants: string[] }
   /** Neue Runde: Feldgröße, Startpositionen und Zeit bis zum Start. */
@@ -72,6 +85,20 @@ export type ServerMessage =
       tickRate: number;
       startsInMs: number;
       players: RoundPlayer[];
+    }
+  /** Kompletter Rundenzustand für einen Client, der mitten in der Runde wieder einsteigt. */
+  | {
+      t: "snapshot";
+      round: number;
+      width: number;
+      height: number;
+      tickRate: number;
+      tick: number;
+      /** Restzeit des Countdowns (0, wenn die Runde schon läuft). */
+      startsInMs: number;
+      players: (RoundPlayer & { alive: boolean })[];
+      /** Zellen des Feldes, siehe encodeCells. */
+      cells: string;
     }
   /** Gebündelte Ereignisse eines Server-Ticks. */
   | {
@@ -93,6 +120,22 @@ export type ServerMessage =
       continueInMs: number;
     }
   | { t: "error"; code: ErrorCode; message: string };
+
+// ---------- Feld-Kodierung ----------
+
+/** Zellen (1 Byte je Zelle) als Base64 – funktioniert in Node und im Browser. */
+export function encodeCells(cells: Uint8Array): string {
+  let bin = "";
+  for (let i = 0; i < cells.length; i += 0x8000) bin += String.fromCharCode(...cells.subarray(i, i + 0x8000));
+  return btoa(bin);
+}
+
+export function decodeCells(data: string): Uint8Array {
+  const bin = atob(data);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
 
 // ---------- Validierung ----------
 
@@ -139,8 +182,14 @@ export function parseClientMessage(raw: string): ClientMessage | null {
       return (o.turn === "left" || o.turn === "right") && Number.isSafeInteger(o.seq)
         ? { t: "turn", turn: o.turn, seq: o.seq as number }
         : null;
+    case "rejoin":
+      return typeof o.code === "string" && typeof o.id === "string" && typeof o.token === "string"
+        ? { t: "rejoin", code: o.code, id: o.id, token: o.token }
+        : null;
     case "start":
     case "toLobby":
+    case "addBot":
+    case "removeBot":
     case "leave":
       return { t: o.t };
     default:

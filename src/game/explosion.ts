@@ -21,6 +21,30 @@ export interface ExplosionResult {
 }
 
 /**
+ * Die Zellen, die ein Partikel nacheinander überfliegt (Schritt t = 1..range),
+ * bis es das Feld verlässt. Server (Berechnung) und Client (Animation) nutzen dieselbe Bahn.
+ */
+export function particlePath(
+  originX: number,
+  originY: number,
+  angle: number,
+  range: number,
+  width: number,
+  height: number,
+): { x: number; y: number }[] {
+  const cos = Math.cos(angle);
+  const sin = Math.sin(angle);
+  const cells: { x: number; y: number }[] = [];
+  for (let t = 1; t <= range; t++) {
+    const x = originX + Math.round(cos * t);
+    const y = originY + Math.round(sin * t);
+    if (x < 0 || y < 0 || x >= width || y >= height) break;
+    cells.push({ x, y });
+  }
+  return cells;
+}
+
+/**
  * Lässt am Ursprung eine Explosion los: Jedes Partikel bekommt eine zufällige Richtung
  * (0..360 Grad) und eine zufällige Reichweite in [minRange, maxRange]. Es fliegt in
  * Schritten von 1 Zelle geradeaus; jede getroffene Wand-Zelle (Spur oder Rand) wird gelöscht.
@@ -35,15 +59,10 @@ export function explode(grid: Grid, originX: number, originY: number, cfg: Explo
   for (let i = 0; i < cfg.particleCount; i++) {
     const angle = rng() * Math.PI * 2;
     const range = randInt(rng, cfg.minRange, cfg.maxRange);
-    const cos = Math.cos(angle);
-    const sin = Math.sin(angle);
     let endX = originX;
     let endY = originY;
 
-    for (let t = 1; t <= range; t++) {
-      const x = originX + Math.round(cos * t);
-      const y = originY + Math.round(sin * t);
-      if (!grid.inBounds(x, y)) break;
+    for (const { x, y } of particlePath(originX, originY, angle, range, grid.width, grid.height)) {
       endX = x;
       endY = y;
       if (grid.isWall(x, y)) {

@@ -18,6 +18,8 @@ interface Session {
 export class RoomManager {
   private readonly rooms = new Map<string, Room>();
   private readonly sessions = new Map<Connection, Session>();
+  /** Seit wann in einem Raum kein Mensch mehr verbunden ist. */
+  private readonly emptySince = new Map<string, number>();
 
   constructor(
     private readonly cfg: FullConfig,
@@ -59,8 +61,23 @@ export class RoomManager {
   update(now: number = this.now()): void {
     for (const [code, room] of this.rooms) {
       room.update(now);
-      if (room.isEmpty) this.rooms.delete(code);
+      if (!room.isEmpty) {
+        this.emptySince.delete(code);
+        continue;
+      }
+      if (!room.hasHumans) {
+        this.deleteRoom(code);
+        continue;
+      }
+      const since = this.emptySince.get(code);
+      if (since === undefined) this.emptySince.set(code, now);
+      else if (now - since >= this.cfg.server.reconnectGraceMs) this.deleteRoom(code);
     }
+  }
+
+  private deleteRoom(code: string): void {
+    this.rooms.delete(code);
+    this.emptySince.delete(code);
   }
 
   private dispatch(conn: Connection, msg: ClientMessage): void {
@@ -84,6 +101,21 @@ export class RoomManager {
         this.sessions.set(conn, { room, playerId: m.id });
         return;
       }
+      case "rejoin": {
+        const code = normalizeRoomCode(msg.code);
+        const room = code ? this.rooms.get(code) : undefined;
+        if (!room) throw new GameError("rejoin_failed", "Raum gibt es nicht mehr");
+        const current = this.sessions.get(conn);
+        if (current && (current.room !== room || current.playerId !== msg.id)) this.leaveCurrent(conn);
+        const { member, replaced } = room.rejoin(conn, msg.id, msg.token, this.now());
+        if (replaced && replaced !== conn) {
+          this.sessions.delete(replaced);
+          replaced.close?.();
+        }
+        this.sessions.set(conn, { room, playerId: member.id });
+        this.emptySince.delete(room.code);
+        return;
+      }
       case "leave":
         this.leaveCurrent(conn);
         return;
@@ -104,6 +136,12 @@ export class RoomManager {
       case "toLobby":
         s.room.toLobby(s.playerId);
         return;
+      case "addBot":
+        s.room.addBot(s.playerId);
+        return;
+      case "removeBot":
+        s.room.removeBot(s.playerId);
+        return;
     }
   }
 
@@ -112,7 +150,9 @@ export class RoomManager {
     if (!s) return;
     this.sessions.delete(conn);
     s.room.leave(s.playerId);
-    if (s.room.isEmpty) this.rooms.delete(s.room.code);
+    // Ohne Menschen (auch getrennte) kann niemand zurückkommen: sofort weg.
+    // Sonst entscheidet update() nach der Gnadenfrist.
+    if (!s.room.hasHumans) this.deleteRoom(s.room.code);
   }
 
   private newCode(): string {

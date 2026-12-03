@@ -12,6 +12,13 @@ export interface ServerConfig {
   maxRooms: number;
   /** Intervall für WebSocket-Pings; Verbindungen ohne Antwort werden getrennt. */
   heartbeatMs: number;
+  /**
+   * So lange bleibt ein Raum erhalten, in dem gerade kein Mensch verbunden ist
+   * (damit Spieler nach einem Verbindungsabbruch zurückkommen können).
+   */
+  reconnectGraceMs: number;
+  /** Verzeichnis mit dem gebauten Client (vite build); leer = keine statischen Dateien. */
+  staticDir: string;
 }
 
 export const DEFAULT_SERVER_CONFIG: ServerConfig = {
@@ -21,6 +28,8 @@ export const DEFAULT_SERVER_CONFIG: ServerConfig = {
   maxPlayersPerRoom: MAX_PLAYERS,
   maxRooms: 500,
   heartbeatMs: 10000,
+  reconnectGraceMs: 60000,
+  staticDir: "dist/client",
 };
 
 export interface FullConfig {

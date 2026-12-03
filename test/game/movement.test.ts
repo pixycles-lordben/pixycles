@@ -76,6 +76,14 @@ describe("Bewegung", () => {
     expect(r.player("anna").dir).toBe(Dir.Down);
   });
 
+  it("resetInputSequence erlaubt wieder kleine laufende Nummern", () => {
+    const r = makeRound([{ x: 5, y: 5, dir: Dir.Right }, idle]);
+    expect(r.queueInput("anna", "right", 9)).toBe(true);
+    expect(r.queueInput("anna", "right", 1)).toBe(false);
+    r.resetInputSequence("anna");
+    expect(r.queueInput("anna", "right", 1)).toBe(true);
+  });
+
   it("begrenzt den Eingabepuffer", () => {
     const r = makeRound([{ x: 5, y: 5, dir: Dir.Right }, idle], { config: { inputBufferSize: 2 } });
     expect(r.queueInput("anna", "left", 1)).toBe(true);

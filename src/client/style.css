@@ -1,0 +1,178 @@
+:root {
+  --bg: #6c6c6c;
+  --fg: #000000;
+  --page: #959595;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  background: var(--page);
+  overflow: hidden;
+}
+
+body {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: "Press Start 2P", monospace;
+  color: var(--fg);
+  -webkit-font-smoothing: none;
+  font-smooth: never;
+  user-select: none;
+  touch-action: manipulation;
+}
+
+/* --px = Größe eines logischen Pixels; 8 Pixel = eine Textzeile (40x25 Zeichen wie beim C64) */
+#screen {
+  --px: 3px;
+  position: relative;
+  background: var(--bg);
+  font-size: calc(var(--px) * 8);
+  line-height: 1;
+}
+
+#field {
+  display: block;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+#field[hidden],
+#overlay[hidden] {
+  display: none;
+}
+
+#overlay {
+  position: absolute;
+  inset: 0;
+  /* 1 logisches Pixel Rand wie das Spielfeld; als Schatten, damit alle 40 Spalten Platz haben */
+  box-shadow: inset 0 0 0 var(--px) var(--fg);
+}
+
+.text {
+  white-space: pre;
+  padding-left: 1ch;
+}
+
+/* Scorescreen braucht alle 40 Spalten */
+.text.wide {
+  padding-left: 0;
+}
+
+.row {
+  height: 1em;
+}
+
+.center {
+  text-align: center;
+}
+
+.title {
+  font-size: 2em;
+  height: 1em;
+  line-height: 1;
+}
+
+.dim {
+  opacity: 0.55;
+}
+
+.hi {
+  color: #ffffff;
+}
+
+.error {
+  color: #ffffff;
+}
+
+.blink {
+  animation: blink 1s steps(1) infinite;
+}
+
+@keyframes blink {
+  50% {
+    opacity: 0;
+  }
+}
+
+/* Knöpfe als invertierter Text, wie auf dem C64-Bildschirm */
+.btn {
+  font: inherit;
+  line-height: 1;
+  color: var(--bg);
+  background: var(--fg);
+  border: 0;
+  padding: 0;
+  margin: 0;
+  cursor: pointer;
+  height: 1em;
+  vertical-align: top;
+}
+
+.btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.btn:focus-visible,
+.btn:hover:not(:disabled) {
+  color: var(--fg);
+  background: #ffffff;
+}
+
+.field {
+  font: inherit;
+  line-height: 1;
+  height: 1em;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  border-bottom: var(--px) solid var(--fg);
+  background: transparent;
+  color: #ffffff;
+  text-transform: uppercase;
+  caret-color: #ffffff;
+  outline: none;
+  vertical-align: top;
+}
+
+.swatch {
+  display: inline-block;
+  width: 2ch;
+  height: 1em;
+  vertical-align: top;
+  cursor: pointer;
+  outline: var(--px) solid var(--fg);
+  outline-offset: calc(var(--px) * -1);
+}
+
+/* Im Spiel: keine Gesten des Browsers (Scrollen, Zoomen), die Touch-Steuerung braucht jeden Tipp */
+body.playing,
+body.playing #screen {
+  touch-action: none;
+}
+
+/* Hinweis während des Wiederverbindens (nur dann sichtbar) */
+#status {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(50% - 0.5em);
+  height: 1em;
+  text-align: center;
+  color: #ffffff;
+  pointer-events: none;
+  animation: blink 1s steps(1) infinite;
+}
+
+#status[hidden] {
+  display: none;
+}

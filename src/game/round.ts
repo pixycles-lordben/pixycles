@@ -171,6 +171,12 @@ export class Round {
     return this.inputs.get(playerId)!.push(t, seq, applyAt);
   }
 
+  /** Nach einem Wiedereinstieg zählt der Client seine laufenden Nummern neu. */
+  resetInputSequence(playerId: string): void {
+    this.player(playerId);
+    this.inputs.get(playerId)!.resetSequence();
+  }
+
   /** Führt einen Tick aus. Alle Spieler bewegen sich gleichzeitig. */
   tick(): TickEvents {
     if (this.result) throw new Error("Runde ist bereits beendet");

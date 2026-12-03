@@ -34,6 +34,11 @@ export class InputBuffer {
     return head.turn;
   }
 
+  /** Neue Verbindung (Wiedereinstieg): laufende Nummern beginnen von vorn. */
+  resetSequence(): void {
+    this.lastSeq = -Infinity;
+  }
+
   get size(): number {
     return this.queue.length;
   }

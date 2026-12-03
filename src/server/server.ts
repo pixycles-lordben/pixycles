@@ -1,10 +1,12 @@
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { WebSocket, WebSocketServer } from "ws";
+import { CLOSE_REPLACED } from "../shared/protocol.js";
 import type { FullConfig } from "./config.js";
 import { startLoop } from "./loop.js";
 import { RoomManager } from "./manager.js";
 import type { Connection } from "./room.js";
+import { serveStatic } from "./static.js";
 
 export interface RunningServer {
   port: number;
@@ -12,7 +14,7 @@ export interface RunningServer {
   close(): Promise<void>;
 }
 
-/** Startet HTTP-Server (Health-Check), WebSocket-Endpunkt `/ws` und die Tick-Schleife. */
+/** Startet HTTP-Server (Client-Dateien, Health-Check), WebSocket-Endpunkt `/ws` und die Tick-Schleife. */
 export async function createGameServer(cfg: FullConfig, port = cfg.server.port): Promise<RunningServer> {
   const manager = new RoomManager(cfg);
 
@@ -22,6 +24,7 @@ export async function createGameServer(cfg: FullConfig, port = cfg.server.port):
       res.end(JSON.stringify({ ok: true, rooms: manager.roomCount }));
       return;
     }
+    if (cfg.server.staticDir && serveStatic(cfg.server.staticDir, req, res)) return;
     res.writeHead(404, { "content-type": "text/plain" });
     res.end("Not found");
   });
@@ -34,6 +37,9 @@ export async function createGameServer(cfg: FullConfig, port = cfg.server.port):
     const conn: Connection = {
       send(msg) {
         if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(msg));
+      },
+      close() {
+        ws.close(CLOSE_REPLACED, "replaced");
       },
     };
     ws.on("pong", () => alive.set(ws, true));

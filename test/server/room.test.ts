@@ -13,7 +13,7 @@ describe("Räume", () => {
       code: w.code,
       phase: "lobby",
       hostId: w.you,
-      members: [{ id: w.you, name: "Egon", ready: false, connected: true }],
+      members: [{ id: w.you, name: "Egon", ready: false, connected: true, bot: false }],
       participants: [],
     });
     expect(manager.roomCount).toBe(1);
@@ -60,10 +60,10 @@ describe("Räume", () => {
     expect(room.members.map((m) => m.name)).toEqual(["Egon", "egon2", "Egon3"]);
   });
 
-  it("Namen werden bereinigt und auf 12 Zeichen gekürzt", () => {
+  it("Namen werden bereinigt und auf 8 Zeichen gekürzt", () => {
     const { roomWith } = setup();
     const { room } = roomWith(["Ein\u0000sehr   langer Name"]);
-    expect(room.members[0]!.name).toBe("Einsehr lang");
+    expect(room.members[0]!.name).toBe("Einsehr");
   });
 
   it("Host verlässt die Lobby: der Nächste wird Host", () => {

@@ -1,13 +1,24 @@
+import { randomBytes, timingSafeEqual } from "node:crypto";
+import { botTurn } from "../game/bot.js";
 import type { Turn } from "../game/direction.js";
 import { defaultRng, type Rng } from "../game/rng.js";
 import { Round } from "../game/round.js";
 import { accumulate, DEFAULT_SCORING, roundMessages, scoreRound, type ScoreRow, type ScoringRules } from "../game/scoring.js";
-import { MAX_NAME_LENGTH, sanitizeName, type ErrorCode, type Phase, type ServerMessage } from "../shared/protocol.js";
+import {
+  encodeCells,
+  MAX_NAME_LENGTH,
+  sanitizeName,
+  type ErrorCode,
+  type Phase,
+  type ServerMessage,
+} from "../shared/protocol.js";
 import type { FullConfig } from "./config.js";
 
 /** Eine Verbindung zu einem Client, unabhängig vom Transport (in Tests ein Fake). */
 export interface Connection {
   send(msg: ServerMessage): void;
+  /** Optional: Verbindung serverseitig schließen (z. B. wenn ein Rejoin sie ersetzt). */
+  close?(): void;
 }
 
 /** Fehler, der als `error`-Nachricht an den Client geht. */
@@ -23,9 +34,22 @@ export class GameError extends Error {
 export interface Member {
   readonly id: string;
   name: string;
-  /** null = Verbindung getrennt (Spieler fährt bis Rundenende geradeaus weiter). */
+  /** null = Verbindung getrennt (Spieler fährt bis Rundenende geradeaus weiter) oder Bot. */
   conn: Connection | null;
   ready: boolean;
+  readonly bot: boolean;
+  /** Geheimnis für den Wiedereinstieg nach Verbindungsabbruch (bei Bots leer). */
+  readonly token: string;
+}
+
+type RoundEndMsg = Extract<ServerMessage, { t: "roundEnd" }>;
+
+const newToken = () => randomBytes(16).toString("hex");
+
+function sameToken(a: string, b: string): boolean {
+  const x = Buffer.from(a);
+  const y = Buffer.from(b);
+  return x.length === y.length && x.length > 0 && timingSafeEqual(x, y);
 }
 
 /**
@@ -43,8 +67,10 @@ export class Room {
   round: Round | null = null;
   roundNo = 0;
   standings: ScoreRow[] = [];
+  private lastRoundEnd: RoundEndMsg | null = null;
   private phaseEndsAt = 0;
   private nextId = 1;
+  private botSeq = 0;
 
   constructor(
     readonly code: string,
@@ -53,9 +79,14 @@ export class Room {
     private readonly scoring: ScoringRules = DEFAULT_SCORING,
   ) {}
 
-  /** true, wenn niemand mehr verbunden ist: dann kann der Raum weg. */
+  /** true, wenn kein Mensch mehr verbunden ist. */
   get isEmpty(): boolean {
     return this.members.every((m) => m.conn === null);
+  }
+
+  /** true, wenn noch (verbundene oder getrennte) Menschen im Raum sind, die zurückkommen könnten. */
+  get hasHumans(): boolean {
+    return this.members.some((m) => !m.bot);
   }
 
   member(id: string): Member | undefined {
@@ -66,26 +97,69 @@ export class Room {
     const base = sanitizeName(rawName);
     if (!base) throw new GameError("bad_name", "Bitte einen Namen eingeben");
     if (this.phase !== "lobby") throw new GameError("game_running", "In diesem Raum läuft gerade ein Spiel");
-    if (this.members.length >= this.cfg.server.maxPlayersPerRoom) throw new GameError("room_full", "Der Raum ist voll");
+    this.requireSpace();
 
-    const m: Member = { id: `p${this.nextId++}`, name: this.uniqueName(base), conn, ready: false };
+    const m: Member = { id: `p${this.nextId++}`, name: this.uniqueName(base), conn, ready: false, bot: false, token: newToken() };
     this.members.push(m);
     if (!this.hostId) this.hostId = m.id;
-    conn.send({ t: "welcome", code: this.code, you: m.id });
+    conn.send({ t: "welcome", code: this.code, you: m.id, token: m.token });
     this.broadcastRoom();
     return m;
+  }
+
+  /**
+   * Wiedereinstieg mit ID und Token. Der Client bekommt den aktuellen Stand:
+   * mitten in der Runde einen Snapshot des Feldes, im Scorescreen das letzte Rundenende.
+   * Gibt die bisherige Verbindung zurück, falls der Spieler noch als verbunden galt.
+   */
+  rejoin(conn: Connection, id: string, token: string, now: number): { member: Member; replaced: Connection | null } {
+    const m = this.member(id);
+    if (!m || m.bot || !sameToken(m.token, token)) throw new GameError("rejoin_failed", "Wiedereinstieg nicht möglich");
+    const replaced = m.conn;
+    m.conn = conn;
+    if (this.round && this.participants.includes(m.id)) this.round.resetInputSequence(m.id);
+    if (!this.hostId || !this.member(this.hostId)?.conn) this.hostId = m.id;
+    conn.send({ t: "welcome", code: this.code, you: m.id, token: m.token });
+    this.broadcastRoom();
+
+    if (this.round && (this.phase === "countdown" || this.phase === "playing")) {
+      conn.send(this.snapshot(now));
+    } else if (this.phase === "score" && this.lastRoundEnd) {
+      conn.send({ ...this.lastRoundEnd, continueInMs: Math.max(0, this.phaseEndsAt - now) });
+    }
+    return { member: m, replaced };
   }
 
   /** Verlassen oder Verbindungsabbruch. Wer in einer Runde mitfährt, bleibt als getrennt im Raum. */
   leave(id: string): void {
     const m = this.member(id);
-    if (!m) return;
+    if (!m || m.bot) return;
     m.conn = null;
     m.ready = false;
     if (this.phase === "lobby" || !this.participants.includes(id)) {
       this.members.splice(this.members.indexOf(m), 1);
     }
     if (this.hostId === id) this.hostId = this.members.find((q) => q.conn)?.id ?? "";
+    this.broadcastRoom();
+  }
+
+  addBot(id: string): void {
+    this.requireHost(id);
+    if (this.phase !== "lobby") throw new GameError("wrong_phase", "Bots nur in der Lobby hinzufügen");
+    this.requireSpace();
+    this.botSeq++;
+    const name = this.uniqueName(`BOT${this.botSeq}`);
+    this.members.push({ id: `p${this.nextId++}`, name, conn: null, ready: true, bot: true, token: "" });
+    this.broadcastRoom();
+  }
+
+  removeBot(id: string): void {
+    this.requireHost(id);
+    if (this.phase !== "lobby") throw new GameError("wrong_phase", "Bots nur in der Lobby entfernen");
+    let last = -1;
+    this.members.forEach((m, i) => m.bot && (last = i));
+    if (last < 0) return;
+    this.members.splice(last, 1);
     this.broadcastRoom();
   }
 
@@ -99,7 +173,7 @@ export class Room {
   start(id: string, now: number): void {
     this.requireHost(id);
     if (this.phase !== "lobby") throw new GameError("wrong_phase", "Das Spiel läuft bereits");
-    const ready = this.members.filter((m) => m.ready && m.conn);
+    const ready = this.members.filter((m) => m.ready && (m.conn || m.bot));
     if (ready.length < 2) throw new GameError("not_enough_ready", "Mindestens 2 Spieler müssen bereit sein");
     this.participants = ready.map((m) => m.id);
     this.standings = [];
@@ -129,16 +203,30 @@ export class Room {
         }
         break;
       case "playing":
+        this.steerBots();
         this.tickRound(now);
         break;
       case "score":
+        // Ist gerade kein Mensch verbunden, wartet der Scorescreen auf einen Wiedereinstieg
+        // (der Raum wird nach der Gnadenfrist ohnehin gelöscht).
+        if (this.connectedHumans().length === 0) break;
         if (now >= this.phaseEndsAt || this.allParticipantsReady()) {
-          if (this.connectedParticipants().length < 2) this.goLobby();
-          else this.startRound(now);
+          if (this.canContinue()) this.startRound(now);
+          else this.goLobby();
         }
         break;
       case "lobby":
         break;
+    }
+  }
+
+  private steerBots(): void {
+    const round = this.round!;
+    for (const id of this.participants) {
+      const m = this.member(id);
+      if (!m?.bot || !round.player(id).alive) continue;
+      const t = botTurn(round, id, this.rng);
+      if (t) round.queueInput(id, t, round.tickCount);
     }
   }
 
@@ -159,8 +247,8 @@ export class Room {
     this.standings = accumulate(this.standings, scores);
     this.phase = "score";
     this.phaseEndsAt = now + this.cfg.server.scoreTimeoutMs;
-    for (const m of this.members) m.ready = false;
-    this.broadcast({
+    for (const m of this.members) m.ready = m.bot;
+    this.lastRoundEnd = {
       t: "roundEnd",
       round: this.roundNo,
       result: ev.end,
@@ -168,7 +256,8 @@ export class Room {
       scores,
       standings: this.standings,
       continueInMs: this.cfg.server.scoreTimeoutMs,
-    });
+    };
+    this.broadcast(this.lastRoundEnd);
     this.broadcastRoom();
   }
 
@@ -181,7 +270,8 @@ export class Room {
     this.round = new Round({ players, config: this.cfg.game, rng: this.rng });
     this.phase = "countdown";
     this.phaseEndsAt = now + this.cfg.server.roundStartDelayMs;
-    for (const m of this.members) m.ready = false;
+    this.lastRoundEnd = null;
+    for (const m of this.members) m.ready = m.bot;
     this.broadcast({
       t: "roundStart",
       round: this.roundNo,
@@ -194,24 +284,61 @@ export class Room {
     this.broadcastRoom();
   }
 
+  private snapshot(now: number): ServerMessage {
+    const round = this.round!;
+    return {
+      t: "snapshot",
+      round: this.roundNo,
+      width: round.grid.width,
+      height: round.grid.height,
+      tickRate: this.cfg.game.tickRate,
+      tick: round.tickCount,
+      startsInMs: this.phase === "countdown" ? Math.max(0, this.phaseEndsAt - now) : 0,
+      players: round.players.map((p) => ({
+        id: p.id,
+        name: p.name,
+        slot: p.slot,
+        x: p.x,
+        y: p.y,
+        dir: p.dir,
+        alive: p.alive,
+      })),
+      cells: encodeCells(round.grid.cells),
+    };
+  }
+
   private goLobby(): void {
     this.phase = "lobby";
     this.round = null;
+    this.lastRoundEnd = null;
     this.participants = [];
-    for (let i = this.members.length - 1; i >= 0; i--) if (!this.members[i]!.conn) this.members.splice(i, 1);
-    for (const m of this.members) m.ready = false;
-    if (!this.member(this.hostId)) this.hostId = this.members[0]?.id ?? "";
+    for (let i = this.members.length - 1; i >= 0; i--) {
+      const m = this.members[i]!;
+      if (!m.conn && !m.bot) this.members.splice(i, 1);
+    }
+    for (const m of this.members) m.ready = m.bot;
+    if (!this.member(this.hostId)?.conn) this.hostId = this.members.find((m) => m.conn)?.id ?? "";
     this.broadcastRoom();
   }
 
-  private connectedParticipants(): Member[] {
+  /** Weiter mit der nächsten Runde, solange mindestens ein Mensch verbunden ist und 2 mitfahren können. */
+  private canContinue(): boolean {
+    const active = this.participants.map((id) => this.member(id)!).filter((m) => m.conn || m.bot);
+    return active.length >= 2 && active.some((m) => m.conn);
+  }
+
+  private connectedHumans(): Member[] {
     return this.participants.map((id) => this.member(id)!).filter((m) => m.conn);
   }
 
-  /** Getrennte Spieler blockieren den Scorescreen nicht. */
+  /** Getrennte Spieler und Bots blockieren den Scorescreen nicht. */
   private allParticipantsReady(): boolean {
-    const connected = this.connectedParticipants();
-    return connected.length > 0 && connected.every((m) => m.ready);
+    const humans = this.connectedHumans();
+    return humans.length > 0 && humans.every((m) => m.ready);
+  }
+
+  private requireSpace(): void {
+    if (this.members.length >= this.cfg.server.maxPlayersPerRoom) throw new GameError("room_full", "Der Raum ist voll");
   }
 
   private requireMember(id: string): Member {
@@ -241,7 +368,7 @@ export class Room {
       code: this.code,
       phase: this.phase,
       hostId: this.hostId,
-      members: this.members.map((m) => ({ id: m.id, name: m.name, ready: m.ready, connected: m.conn !== null })),
+      members: this.members.map((m) => ({ id: m.id, name: m.name, ready: m.ready, connected: m.conn !== null, bot: m.bot })),
       participants: this.participants,
     });
   }

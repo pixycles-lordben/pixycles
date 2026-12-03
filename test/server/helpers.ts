@@ -8,6 +8,7 @@ type Of<T extends ServerMessage["t"]> = Extract<ServerMessage, { t: T }>;
 
 export class FakeConn implements Connection {
   msgs: ServerMessage[] = [];
+  close?: () => void;
   send(msg: ServerMessage) {
     // wie über das Netz: Kopie, damit spätere Änderungen am Server-Zustand nicht durchschlagen
     this.msgs.push(JSON.parse(JSON.stringify(msg)));
