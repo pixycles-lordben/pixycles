@@ -138,18 +138,20 @@ body {
   background: #ffffff;
 }
 
-/* Text link (privacy policy): dim like the credits, inverted on hover like the buttons */
+/* Text links (repository, commit, privacy policy): full color with a 1 pixel underline,
+   so they stand out from the dim credits; inverted on hover like the buttons */
 .link {
   color: inherit;
-  text-decoration: none;
-  opacity: 0.55;
+  text-decoration: underline;
+  text-decoration-thickness: var(--px);
+  text-underline-offset: var(--px);
 }
 
 .link:focus-visible,
 .link:hover {
-  opacity: 1;
   color: var(--fg);
   background: #ffffff;
+  text-decoration: none;
   outline: none;
 }
 
