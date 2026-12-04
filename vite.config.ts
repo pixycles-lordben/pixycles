@@ -1,5 +1,6 @@
 import { execSync } from "node:child_process";
 import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { defineConfig } from "vite";
 
 const serverPort = Number(process.env.PORT ?? 8080);
@@ -24,6 +25,13 @@ export default defineConfig({
   build: {
     outDir: "../../dist/client",
     emptyOutDir: true,
+    // Second page: privacy policy (linked from the start screen and the lobby)
+    rollupOptions: {
+      input: {
+        main: resolve("src/client/index.html"),
+        privacy: resolve("src/client/privacy.html"),
+      },
+    },
   },
   server: {
     port: 5173,

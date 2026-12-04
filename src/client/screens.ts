@@ -101,9 +101,21 @@ function settings(v: ViewState, a: Actions): Node[] {
   ];
 }
 
-/** Expands/collapses the settings; the state is shared by start screen and lobby. */
+/** Path of the privacy policy page (src/client/privacy.html). */
+export const PRIVACY_URL = "/privacy.html";
+
+/**
+ * Expands/collapses the settings; the state is shared by start screen and lobby.
+ * The same row links to the privacy policy (new tab, so a running session is kept).
+ */
 function settingsToggle(v: ViewState, a: Actions): Node {
-  return row(button(v.settingsOpen ? "- SETTINGS" : "+ SETTINGS", a.toggleSettings, { id: "settings-toggle" }));
+  const toggle = v.settingsOpen ? "- SETTINGS" : "+ SETTINGS";
+  const privacy = "PRIVACY";
+  return row(
+    button(toggle, a.toggleSettings, { id: "settings-toggle" }),
+    " ".repeat(TEXT_COLUMNS - toggle.length - privacy.length),
+    h("a", { class: "link", id: "privacy-link", href: PRIVACY_URL, target: "_blank", rel: "noopener" }, privacy),
+  );
 }
 
 function title(): Node[] {

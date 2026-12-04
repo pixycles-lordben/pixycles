@@ -1,0 +1,75 @@
+/* Privacy page: C64 colors and the pixel font for headings, a plain font for the long text */
+@font-face {
+  font-family: "Pixycles";
+  src: url("./font/pixycles.otf") format("opentype");
+  font-display: block;
+}
+
+:root {
+  --bg: #6c6c6c;
+  --fg: #000000;
+  --page: #959595;
+}
+
+html {
+  background: var(--page);
+}
+
+body {
+  margin: 0;
+  padding: 24px 12px;
+  color: var(--fg);
+  font: 16px/1.5 system-ui, sans-serif;
+}
+
+main {
+  max-width: 46rem;
+  margin: 0 auto;
+  padding: 24px 28px;
+  background: var(--bg);
+  outline: 2px solid var(--fg);
+  outline-offset: -8px;
+}
+
+h1,
+h2,
+h3,
+nav {
+  font-family: "Pixycles", monospace;
+  font-weight: normal;
+  -webkit-font-smoothing: none;
+  line-height: 1.2;
+}
+
+h1 {
+  font-size: 32px;
+  text-align: center;
+  margin: 8px 0 16px;
+}
+
+h2 {
+  font-size: 24px;
+  margin: 32px 0 8px;
+}
+
+h3 {
+  font-size: 16px;
+  margin: 24px 0 4px;
+}
+
+nav {
+  text-align: center;
+  font-size: 16px;
+}
+
+a {
+  color: #ffffff;
+}
+
+.note {
+  font-style: italic;
+}
+
+article + article {
+  margin-top: 48px;
+}
