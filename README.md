@@ -17,12 +17,12 @@ Whoever escapes through a hole in the border ends the round immediately.
 2. Press **READY**. The host can fill free slots with **+BOT** and starts with **START**
    as soon as at least 2 players are ready.
 3. Controls:
-   - Keyboard: arrow left / arrow right (can be changed under **+ SETTINGS** or in the lobby)
+   - Keyboard: arrow left / arrow right (can be changed under **+ SETTINGS**)
    - Touch: tap the left or right half of the screen
 4. Score screen: any key (or tap) for the next round. Host: ESC back to the lobby.
 
 Color scheme (background, border, player colors) under **+ SETTINGS** on the start screen and in
-the lobby, by click or F1/F3; it is stored in the browser. If the connection drops, the client
+the lobby, by click, or with F1/F3 even when collapsed; it is stored in the browser. If the connection drops, the client
 reconnects automatically (the player keeps driving straight until then); reloading the tab also
 leads back into the game.
 

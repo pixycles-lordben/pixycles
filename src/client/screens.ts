@@ -25,7 +25,7 @@ export interface ViewState {
   scheme: ColorScheme;
   keys: KeyBindings;
   rebinding: "left" | "right" | null;
-  /** Start screen: colors and keys expanded? */
+  /** Start screen and lobby: colors and keys expanded? */
   settingsOpen: boolean;
   error: string;
   busy: boolean;
@@ -101,6 +101,11 @@ function settings(v: ViewState, a: Actions): Node[] {
   ];
 }
 
+/** Expands/collapses the settings; the state is shared by start screen and lobby. */
+function settingsToggle(v: ViewState, a: Actions): Node {
+  return row(button(v.settingsOpen ? "- SETTINGS" : "+ SETTINGS", a.toggleSettings, { id: "settings-toggle" }));
+}
+
 function title(): Node[] {
   return [blank(), h("div", { class: "title center" }, "PIXYCLES"), blank()];
 }
@@ -151,7 +156,7 @@ export function introScreen(v: ViewState, a: Actions): HTMLElement {
     blank(),
     row("ROOM CODE ", code, "  ", button("JOIN", a.join, { disabled: !canGo || v.codeInput.trim().length !== ROOM_CODE_LENGTH })),
     blank(),
-    row(button(v.settingsOpen ? "- SETTINGS" : "+ SETTINGS", a.toggleSettings, { id: "settings-toggle" })),
+    settingsToggle(v, a),
     blank(),
     ...(v.settingsOpen ? settings(v, a) : []),
     errorRow(v),
@@ -209,17 +214,20 @@ export function lobbyScreen(v: ViewState, a: Actions): HTMLElement {
       "  ",
       button("LEAVE", a.leave),
     ),
+    // Bot buttons directly below the game buttons, so the expanded settings still fit (24 rows)
+    ...(isHost
+      ? [
+          row(
+            button("+BOT", a.addBot, { disabled: room.members.length >= 6 }),
+            " ",
+            button("-BOT", a.removeBot, { disabled: !room.members.some((m) => m.bot) }),
+            h("span", { class: "dim" }, "  FILL FREE SLOTS"),
+          ),
+        ]
+      : []),
     blank(),
-    isHost
-      ? row(
-          button("+BOT", a.addBot, { disabled: room.members.length >= 6 }),
-          " ",
-          button("-BOT", a.removeBot, { disabled: !room.members.some((m) => m.bot) }),
-          h("span", { class: "dim" }, "  FILL FREE SLOTS"),
-        )
-      : blank(),
-    blank(),
-    ...settings(v, a),
+    settingsToggle(v, a),
+    ...(v.settingsOpen ? settings(v, a) : []),
     errorRow(v),
   );
 }
