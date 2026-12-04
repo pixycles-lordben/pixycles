@@ -85,6 +85,11 @@ body {
   text-align: center;
 }
 
+.right {
+  text-align: right;
+  padding-right: 1ch;
+}
+
 .title {
   font-size: 2em;
   height: 1em;

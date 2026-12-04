@@ -9,6 +9,9 @@ COPY package.json package-lock.json ./
 RUN npm ci
 COPY tsconfig.json tsconfig.server.json vite.config.ts ./
 COPY src ./src
+# Commit für die Versionsanzeige (.git ist nicht im Build-Kontext); die GitHub Action setzt ihn
+ARG GIT_SHA=""
+ENV GIT_SHA=$GIT_SHA
 RUN npm run build
 
 # ---- Laufzeit: nur Produktionsabhängigkeiten und das Gebaute ----

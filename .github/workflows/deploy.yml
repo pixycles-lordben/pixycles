@@ -33,6 +33,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: superfly/flyctl-actions/setup-flyctl@master
       # --ha=false: genau eine Maschine, die Räume liegen im Arbeitsspeicher
-      - run: flyctl deploy --remote-only --ha=false
+      # GIT_SHA: Commit für die Versionsanzeige im Startbildschirm
+      - run: flyctl deploy --remote-only --ha=false --build-arg GIT_SHA=${{ github.sha }}
         env:
           FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}

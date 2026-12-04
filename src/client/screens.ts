@@ -2,6 +2,10 @@ import { MAX_NAME_LENGTH, ROOM_CODE_LENGTH, type ServerMessage } from "../shared
 import { h, pad } from "./dom.js";
 import { C64_PALETTE, hexOf, PLAYER_COLOR_COUNT, type ColorScheme } from "./palette.js";
 import { keyLabel, type KeyBindings } from "./settings.js";
+import { VERSION_LABEL } from "./version.js";
+
+/** Zeilen eines Textbildschirms (40x25 wie beim C64). */
+const SCREEN_ROWS = 25;
 
 export type RoomMsg = Extract<ServerMessage, { t: "room" }>;
 export type RoundEndMsg = Extract<ServerMessage, { t: "roundEnd" }>;
@@ -134,9 +138,7 @@ export function introScreen(v: ViewState, a: Actions): HTMLElement {
   code.style.width = `${ROOM_CODE_LENGTH}ch`;
   const canGo = !v.busy && v.name.trim().length > 0;
 
-  return h(
-    "div",
-    { class: "text" },
+  const rows: Node[] = [
     ...title(),
     center("2-6 PLAYER LIGHTCYCLE DUEL", "dim"),
     blank(),
@@ -147,12 +149,16 @@ export function introScreen(v: ViewState, a: Actions): HTMLElement {
     blank(),
     row("ROOM CODE ", code, "  ", button("JOIN", a.join, { disabled: !canGo || v.codeInput.trim().length !== ROOM_CODE_LENGTH })),
     blank(),
-    blank(),
     row(button(v.settingsOpen ? "- SETTINGS" : "+ SETTINGS", a.toggleSettings, { id: "settings-toggle" })),
     blank(),
     ...(v.settingsOpen ? settings(v, a) : []),
     errorRow(v),
-  );
+  ];
+  // Hinweis auf das Original und Version stehen immer in den letzten beiden Zeilen
+  const footer = [center("HOMAGE TO UT2 BY OLIVER STILLER", "dim"), h("div", { class: "row right dim" }, VERSION_LABEL)];
+  // Der Titel ist doppelt hoch (2 Zeilen); unten bleibt eine Zeile Abstand zum Rahmen
+  while (rows.length + 1 < SCREEN_ROWS - 1 - footer.length) rows.push(blank());
+  return h("div", { class: "text" }, ...rows, ...footer);
 }
 
 export function lobbyScreen(v: ViewState, a: Actions): HTMLElement {

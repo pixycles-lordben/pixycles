@@ -1,8 +1,10 @@
 # PIXYCLES
 
-Online-Lightcycle-Spiel für 2 bis 6 Spieler im Browser – eine Hommage an das Spielprinzip
-von „Ultimate Tron II“ (C64, 1989). Code, Grafik und Texte sind eigenständig; vom Original
-wurde nichts übernommen. Kein offizielles Produkt, keine Verbindung zu den Rechteinhabern.
+Online-Lightcycle-Spiel für 2 bis 6 Spieler im Browser – eine Hommage an „Ultimate Tron II“
+von Oliver Stiller (C64, 1989). Code, Grafik und Texte sind eigenständig; vom Original wurde
+nichts übernommen. Kein offizielles Produkt, keine Verbindung zum Autor oder den Rechteinhabern.
+
+Der Startbildschirm zeigt die Version (aus `package.json`) und den Commit, aus dem gebaut wurde.
 
 Jeder Spieler ist ein Pixel, zieht eine Spur und kann nur links oder rechts abbiegen.
 Wer in eine Wand fährt, explodiert – und die Explosion reißt Löcher in Spuren und Rand.
