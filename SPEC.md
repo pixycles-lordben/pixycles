@@ -1,4 +1,4 @@
-# Project: browser lightcycle game (homage to "Ultimate Tron II", C64, 1989)
+# Project: browser pixel trail game (homage to "Ultimate Tron II", C64, 1989)
 
 Build an online multiplayer game for 2 to 6 players in the browser. The game principle
 is a homage to "Ultimate Tron II" (C64). Code, graphics, texts and sounds of the

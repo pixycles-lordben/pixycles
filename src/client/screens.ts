@@ -2,7 +2,7 @@ import { MAX_NAME_LENGTH, ROOM_CODE_LENGTH, type ServerMessage } from "../shared
 import { h, pad } from "./dom.js";
 import { C64_PALETTE, hexOf, PLAYER_COLOR_COUNT, type ColorScheme } from "./palette.js";
 import { keyLabel, type KeyBindings } from "./settings.js";
-import { VERSION_LABEL } from "./version.js";
+import { REPO_URL, VERSION_LABEL, VERSION_URL } from "./version.js";
 
 /** Rows of a text screen (40x25 as on the C64). */
 const SCREEN_ROWS = 25;
@@ -101,6 +101,11 @@ function settings(v: ViewState, a: Actions): Node[] {
   ];
 }
 
+/** Dim text link that opens in a new tab, so a running session is kept. */
+function externalLink(label: string, href: string, id: string): HTMLAnchorElement {
+  return h("a", { class: "link", id, href, target: "_blank", rel: "noopener" }, label);
+}
+
 /** Path of the privacy policy page (src/client/privacy.html). */
 export const PRIVACY_URL = "/privacy.html";
 
@@ -114,7 +119,7 @@ function settingsToggle(v: ViewState, a: Actions): Node {
   return row(
     button(toggle, a.toggleSettings, { id: "settings-toggle" }),
     " ".repeat(TEXT_COLUMNS - toggle.length - privacy.length),
-    h("a", { class: "link", id: "privacy-link", href: PRIVACY_URL, target: "_blank", rel: "noopener" }, privacy),
+    externalLink(privacy, PRIVACY_URL, "privacy-link"),
   );
 }
 
@@ -159,7 +164,7 @@ export function introScreen(v: ViewState, a: Actions): HTMLElement {
 
   const rows: Node[] = [
     ...title(),
-    center("2-6 PLAYER LIGHTCYCLE DUEL", "dim"),
+    center("2-6 PLAYER PIXEL TRAIL DUEL", "dim"),
     blank(),
     blank(),
     row("NAME      ", name),
@@ -174,11 +179,16 @@ export function introScreen(v: ViewState, a: Actions): HTMLElement {
     errorRow(v),
   ];
   // Credit to the original and version are always in the last two rows
-  // Last row: author on the left, version on the right (38 usable columns between the borders)
+  // Last row: author on the left, version on the right (38 usable columns between the borders);
+  // the author links to the repository, the version to the commit of this build
   const credit = "CREATED BY LORDBEN";
   const footer = [
     center("HOMAGE TO UT2 BY OLIVER STILLER", "dim"),
-    row(h("span", { class: "dim" }, pad(credit, TEXT_COLUMNS - VERSION_LABEL.length) + VERSION_LABEL)),
+    row(
+      externalLink(credit, REPO_URL, "repo-link"),
+      " ".repeat(TEXT_COLUMNS - credit.length - VERSION_LABEL.length),
+      VERSION_URL ? externalLink(VERSION_LABEL, VERSION_URL, "version-link") : h("span", { class: "dim" }, VERSION_LABEL),
+    ),
   ];
   // The title is double height (2 rows); one row of space to the frame remains at the bottom
   while (rows.length + 1 < SCREEN_ROWS - 1 - footer.length) rows.push(blank());

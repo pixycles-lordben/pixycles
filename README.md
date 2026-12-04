@@ -1,10 +1,13 @@
 # PIXYCLES
 
-Online lightcycle game for 2 to 6 players in the browser – a homage to "Ultimate Tron II"
+Online pixel trail game for 2 to 6 players in the browser – a homage to "Ultimate Tron II"
 by Oliver Stiller (C64, 1989). Code, graphics and texts are original; nothing was taken from the
 original game. Not an official product, no affiliation with the author or the rights holders.
 
-The start screen shows the version (from `package.json`) and the commit it was built from.
+The start screen shows the version (from `package.json`) and the commit it was built from;
+"CREATED BY LORDBEN" links to this repository, the version to the commit that is running.
+
+Privacy policy (German and English): [`src/client/privacy.html`](src/client/privacy.html), served at `/privacy.html`.
 
 Every player is a pixel, draws a trail and can only turn left or right.
 Whoever drives into a wall explodes – and the explosion blasts holes into trails and border.
@@ -142,6 +145,8 @@ start positions with 6 players, scoring formula.
 Created by LordBen.
 
 ## Licenses
+
+Code: [MIT](LICENSE), © 2026 LordBen.
 
 Font: custom 8×8 pixel font "Pixycles", part of this project. The glyphs are defined as bitmaps in
 [`src/client/font/glyphs.ts`](src/client/font/glyphs.ts); `npm run font` generates
