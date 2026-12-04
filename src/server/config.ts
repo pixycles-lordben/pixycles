@@ -30,6 +30,11 @@ export interface ServerConfig {
    * Leer = Adresse der TCP-Verbindung. Nur setzen, wenn ein Proxy den Header garantiert setzt.
    */
   clientIpHeader: string;
+  /**
+   * Port für die Statistik (`/metrics`, Prometheus-Format) – getrennt vom Spielport, damit sie
+   * nicht öffentlich erreichbar ist. null = aus, 0 = beliebiger freier Port (Tests).
+   */
+  metricsPort: number | null;
   /** Verzeichnis mit dem gebauten Client (vite build); leer = keine statischen Dateien. */
   staticDir: string;
 }
@@ -47,6 +52,7 @@ export const DEFAULT_SERVER_CONFIG: ServerConfig = {
   messageBurst: 40,
   roomCreatesPerMinute: 6,
   clientIpHeader: "",
+  metricsPort: null,
   staticDir: "dist/client",
 };
 
@@ -69,7 +75,7 @@ export function makeFullConfig(file: ConfigFile = {}): FullConfig {
 
 /**
  * Lädt die Config: optional eine JSON-Datei (Pfad aus PIXYCLES_CONFIG),
- * danach überschreiben die Umgebungsvariablen PORT und PIXYCLES_CLIENT_IP_HEADER die Datei.
+ * danach überschreiben die Umgebungsvariablen PORT, PIXYCLES_CLIENT_IP_HEADER und PIXYCLES_METRICS_PORT die Datei.
  */
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): FullConfig {
   let file: ConfigFile = {};
@@ -79,5 +85,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): FullConfig {
   if (env.PORT) file = { ...file, server: { ...file.server, port: Number(env.PORT) } };
   if (env.PIXYCLES_CLIENT_IP_HEADER !== undefined)
     file = { ...file, server: { ...file.server, clientIpHeader: env.PIXYCLES_CLIENT_IP_HEADER } };
+  if (env.PIXYCLES_METRICS_PORT)
+    file = { ...file, server: { ...file.server, metricsPort: Number(env.PIXYCLES_METRICS_PORT) } };
   return makeFullConfig(file);
 }

@@ -73,6 +73,8 @@ export class Room {
   private phaseEndsAt = 0;
   private nextId = 1;
   private botSeq = 0;
+  /** Wird nach jeder beendeten Runde aufgerufen (Statistik). */
+  onRoundEnd?: (players: number, humans: number) => void;
 
   constructor(
     readonly code: string,
@@ -246,6 +248,7 @@ export class Room {
     if (!ev.end) return;
 
     const scores = scoreRound(ev.end, this.scoring);
+    this.onRoundEnd?.(this.participants.length, this.participants.filter((id) => !this.member(id)?.bot).length);
     this.standings = accumulate(this.standings, scores);
     this.phase = "score";
     this.phaseEndsAt = now + this.cfg.server.scoreTimeoutMs;

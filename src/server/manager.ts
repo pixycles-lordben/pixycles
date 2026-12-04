@@ -7,6 +7,7 @@ import {
   type ClientMessage,
 } from "../shared/protocol.js";
 import type { FullConfig } from "./config.js";
+import { Metrics, type LiveStats } from "./metrics.js";
 import { GameError, Room, type Connection } from "./room.js";
 
 interface Session {
@@ -20,6 +21,7 @@ export class RoomManager {
   private readonly sessions = new Map<Connection, Session>();
   /** Seit wann in einem Raum kein Mensch mehr verbunden ist. */
   private readonly emptySince = new Map<string, number>();
+  readonly metrics = new Metrics();
 
   constructor(
     private readonly cfg: FullConfig,
@@ -33,6 +35,17 @@ export class RoomManager {
 
   room(code: string): Room | undefined {
     return this.rooms.get(code);
+  }
+
+  /** Aktueller Stand für die Statistik. */
+  liveStats(): LiveStats {
+    let playersOnline = 0;
+    let roomsPlaying = 0;
+    for (const room of this.rooms.values()) {
+      playersOnline += room.members.filter((m) => !m.bot && m.conn).length;
+      if (room.phase !== "lobby") roomsPlaying++;
+    }
+    return { playersOnline, rooms: this.rooms.size, roomsPlaying };
   }
 
   session(conn: Connection): Session | undefined {
@@ -84,15 +97,20 @@ export class RoomManager {
     switch (msg.t) {
       case "create": {
         // Vor dem Verlassen prüfen, damit ein abgelehnter Versuch den Spieler nicht aus seinem Raum wirft
-        if (conn.canCreateRoom && !conn.canCreateRoom())
+        if (conn.canCreateRoom && !conn.canCreateRoom()) {
+          this.metrics.limited.create++;
           throw new GameError("rate_limited", "Zu viele neue Räume, bitte kurz warten");
+        }
         this.leaveCurrent(conn);
         if (this.rooms.size >= this.cfg.server.maxRooms)
           throw new GameError("server_full", "Der Server ist voll, bitte später versuchen");
         const room = new Room(this.newCode(), this.cfg, this.rng);
         const m = room.join(conn, msg.name); // wirft bei ungültigem Namen, bevor der Raum registriert ist
+        room.onRoundEnd = (players, humans) => this.metrics.roundFinished(players, humans);
         this.rooms.set(room.code, room);
         this.sessions.set(conn, { room, playerId: m.id });
+        this.metrics.roomsCreated++;
+        this.metrics.joins++;
         return;
       }
       case "join": {
@@ -102,6 +120,7 @@ export class RoomManager {
         this.leaveCurrent(conn);
         const m = room.join(conn, msg.name);
         this.sessions.set(conn, { room, playerId: m.id });
+        this.metrics.joins++;
         return;
       }
       case "rejoin": {

@@ -1,4 +1,4 @@
-import { createServer } from "node:http";
+import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { WebSocket, WebSocketServer } from "ws";
 import { CLOSE_RATE_LIMIT, CLOSE_REPLACED } from "../shared/protocol.js";
@@ -13,6 +13,8 @@ export interface RunningServer {
   port: number;
   manager: RoomManager;
   limits: IpLimits;
+  /** Port der Statistik, null wenn abgeschaltet. */
+  metricsPort: number | null;
   close(): Promise<void>;
 }
 
@@ -39,6 +41,7 @@ export async function createGameServer(cfg: FullConfig, port = cfg.server.port):
   wss.on("connection", (ws, req) => {
     const ip = clientIp(req, cfg.server.clientIpHeader);
     if (!limits.connect(ip)) {
+      manager.metrics.limited.connection++;
       ws.close(CLOSE_RATE_LIMIT, "too many connections");
       return;
     }
@@ -60,6 +63,7 @@ export async function createGameServer(cfg: FullConfig, port = cfg.server.port):
       if (!messages.take(now())) {
         // Kein Mensch schickt so viel: Verbindung trennen statt Eingaben stillschweigend zu verwerfen.
         limited = true;
+        manager.metrics.limited.message++;
         ws.close(CLOSE_RATE_LIMIT, "too many messages");
         return;
       }
@@ -86,21 +90,42 @@ export async function createGameServer(cfg: FullConfig, port = cfg.server.port):
 
   const stopLoop = startLoop(1000 / cfg.game.tickRate, (now) => manager.update(now));
 
-  await new Promise<void>((resolve, reject) => {
-    http.once("error", reject);
-    http.listen(port, () => resolve());
-  });
+  await listen(http, port);
+
+  // Statistik auf eigenem Port; bei Fly.io holt der interne Prometheus sie dort ab
+  const metricsHttp =
+    cfg.server.metricsPort === null
+      ? null
+      : createServer((req, res) => {
+          if (req.url !== "/metrics") {
+            res.writeHead(404, { "content-type": "text/plain" });
+            res.end("Not found");
+            return;
+          }
+          res.writeHead(200, { "content-type": "text/plain; version=0.0.4" });
+          res.end(manager.metrics.render({ ...manager.liveStats(), connections: wss.clients.size }));
+        });
+  if (metricsHttp) await listen(metricsHttp, cfg.server.metricsPort!);
 
   return {
     port: (http.address() as AddressInfo).port,
     manager,
     limits,
+    metricsPort: metricsHttp ? (metricsHttp.address() as AddressInfo).port : null,
     async close() {
       stopLoop();
       clearInterval(heartbeat);
       for (const ws of wss.clients) ws.terminate();
       await new Promise<void>((resolve) => wss.close(() => resolve()));
       await new Promise<void>((resolve) => http.close(() => resolve()));
+      if (metricsHttp) await new Promise<void>((resolve) => metricsHttp.close(() => resolve()));
     },
   };
+}
+
+function listen(server: Server, port: number): Promise<void> {
+  return new Promise<void>((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(port, () => resolve());
+  });
 }

@@ -10,6 +10,13 @@ kill_timeout = "5s"
 [env]
   # Fly setzt diesen Header am Proxy; nur deshalb darf der Server ihm die Client-IP glauben
   PIXYCLES_CLIENT_IP_HEADER = "fly-client-ip"
+  # Statistik auf eigenem Port; nicht über die öffentliche Adresse erreichbar
+  PIXYCLES_METRICS_PORT = "9091"
+
+# Fly holt die Statistik intern ab und zeigt sie in seiner Grafana (fly-metrics.net)
+[metrics]
+  port = 9091
+  path = "/metrics"
 
 [http_service]
   internal_port = 8080

@@ -70,17 +70,37 @@ fly deploy --ha=false                  # bauen und starten
 Wichtig: Es darf nur **eine** Maschine laufen. Die Räume liegen im Arbeitsspeicher, zwei Maschinen
 würden die Spieler auf getrennte Server verteilen. Daher `--ha=false`; prüfen mit `fly status`.
 
+## Statistik
+
+Mit `metricsPort` (oder `PIXYCLES_METRICS_PORT`) liefert der Server auf einem eigenen Port
+`/metrics` im Prometheus-Format – getrennt vom Spielport, damit die Zahlen nicht öffentlich sind.
+Erfasst werden nur Zahlen, keine Namen oder IP-Adressen:
+
+| Messwert | Bedeutung |
+| --- | --- |
+| `pixycles_players_online` | verbundene menschliche Spieler |
+| `pixycles_rooms`, `pixycles_rooms_playing` | vorhandene Räume, davon im Spiel |
+| `pixycles_connections` | offene WebSocket-Verbindungen |
+| `pixycles_rooms_created_total`, `pixycles_joins_total` | angelegte Räume, Beitritte (ohne Wiedereinstiege) |
+| `pixycles_rounds_total{players,humans}` | beendete Runden nach Mitfahrenden und davon Menschen |
+| `pixycles_rate_limited_total{kind}` | durch Schutzgrenzen Abgelehntes |
+
+Bei Fly.io ist das in der `fly.toml` eingeschaltet; die Werte erscheinen in der Grafana unter
+fly-metrics.net. Die Zähler beginnen nach einem Neustart bei 0 (Prometheus-Funktionen wie
+`increase()` berücksichtigen das).
+
 ## Konfiguration
 
 Alle Werte mit Standard stehen in [`config.example.json`](config.example.json). Die Datei wird
 über die Umgebungsvariable `PIXYCLES_CONFIG` geladen; `PORT` überschreibt den Port,
-`PIXYCLES_CLIENT_IP_HEADER` den Wert `clientIpHeader`.
+`PIXYCLES_CLIENT_IP_HEADER` den Wert `clientIpHeader`, `PIXYCLES_METRICS_PORT` den Wert `metricsPort`.
 
 | Bereich | Wichtige Werte |
 | --- | --- |
 | `game` | Feldgröße (`width`, `height`), `tickRate`, `inputDelayTicks`, Startabstand `startInset` |
 | `game.explosion` | `particleCount`, `minRange`, `maxRange`, `particleStopsAtWall` |
 | `server` | Countdown, Score-Timeout, Raumgröße, `reconnectGraceMs` |
+| `server` (Statistik) | `metricsPort` (`null` = aus) |
 | `server` (Schutz) | `maxConnectionsPerIp`, `messagesPerSecond`/`messageBurst`, `roomCreatesPerMinute`, `clientIpHeader` |
 
 Gegen Missbrauch begrenzt der Server Verbindungen pro IP, Nachrichten pro Verbindung (wer zu viel
