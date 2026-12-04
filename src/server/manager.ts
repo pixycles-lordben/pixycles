@@ -83,6 +83,9 @@ export class RoomManager {
   private dispatch(conn: Connection, msg: ClientMessage): void {
     switch (msg.t) {
       case "create": {
+        // Vor dem Verlassen prüfen, damit ein abgelehnter Versuch den Spieler nicht aus seinem Raum wirft
+        if (conn.canCreateRoom && !conn.canCreateRoom())
+          throw new GameError("rate_limited", "Zu viele neue Räume, bitte kurz warten");
         this.leaveCurrent(conn);
         if (this.rooms.size >= this.cfg.server.maxRooms)
           throw new GameError("server_full", "Der Server ist voll, bitte später versuchen");

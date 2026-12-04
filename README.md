@@ -58,16 +58,35 @@ docker run -p 8080:8080 -v ./config.json:/app/config.json:ro \
 
 Health-Check: `GET /health`.
 
+## Fly.io
+
+`fly.toml` ist vorbereitet (Region Frankfurt, HTTPS, höchstens 200 gleichzeitige Verbindungen):
+
+```sh
+fly launch --no-deploy --copy-config   # App anlegen, diese fly.toml übernehmen
+fly deploy --ha=false                  # bauen und starten
+```
+
+Wichtig: Es darf nur **eine** Maschine laufen. Die Räume liegen im Arbeitsspeicher, zwei Maschinen
+würden die Spieler auf getrennte Server verteilen. Daher `--ha=false`; prüfen mit `fly status`.
+
 ## Konfiguration
 
 Alle Werte mit Standard stehen in [`config.example.json`](config.example.json). Die Datei wird
-über die Umgebungsvariable `PIXYCLES_CONFIG` geladen; `PORT` überschreibt den Port.
+über die Umgebungsvariable `PIXYCLES_CONFIG` geladen; `PORT` überschreibt den Port,
+`PIXYCLES_CLIENT_IP_HEADER` den Wert `clientIpHeader`.
 
 | Bereich | Wichtige Werte |
 | --- | --- |
 | `game` | Feldgröße (`width`, `height`), `tickRate`, `inputDelayTicks`, Startabstand `startInset` |
 | `game.explosion` | `particleCount`, `minRange`, `maxRange`, `particleStopsAtWall` |
 | `server` | Countdown, Score-Timeout, Raumgröße, `reconnectGraceMs` |
+| `server` (Schutz) | `maxConnectionsPerIp`, `messagesPerSecond`/`messageBurst`, `roomCreatesPerMinute`, `clientIpHeader` |
+
+Gegen Missbrauch begrenzt der Server Verbindungen pro IP, Nachrichten pro Verbindung (wer zu viel
+schickt, wird getrennt) und neue Räume pro IP. Hinter einem Proxy steht die echte IP in einem Header;
+`clientIpHeader` (oder `PIXYCLES_CLIENT_IP_HEADER`) nur setzen, wenn der Proxy ihn garantiert setzt –
+sonst könnten Clients eine IP vortäuschen. Die `fly.toml` setzt ihn auf `fly-client-ip`.
 
 Die Punkteformel steht in [`src/game/scoring.ts`](src/game/scoring.ts) (`DEFAULT_SCORING`).
 

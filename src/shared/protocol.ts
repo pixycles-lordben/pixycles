@@ -11,6 +11,8 @@ export const MAX_NAME_LENGTH = 8;
 export const ROOM_CODE_LENGTH = 4;
 /** WebSocket-Close-Code, wenn eine neue Verbindung dieselbe Sitzung übernimmt. */
 export const CLOSE_REPLACED = 4000;
+/** WebSocket-Close-Code bei zu vielen Verbindungen oder Nachrichten (Policy Violation). */
+export const CLOSE_RATE_LIMIT = 1008;
 /** Ohne leicht verwechselbare Zeichen (I, O). */
 export const ROOM_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ";
 
@@ -66,7 +68,8 @@ export type ErrorCode =
   | "not_enough_ready"
   | "wrong_phase"
   | "server_full"
-  | "rejoin_failed";
+  | "rejoin_failed"
+  | "rate_limited";
 
 export type ServerMessage =
   /**

@@ -17,6 +17,19 @@ export interface ServerConfig {
    * (damit Spieler nach einem Verbindungsabbruch zurückkommen können).
    */
   reconnectGraceMs: number;
+  /** Höchstens so viele gleichzeitige WebSocket-Verbindungen pro IP-Adresse. */
+  maxConnectionsPerIp: number;
+  /** Nachrichten pro Sekunde und Verbindung im Mittel; wer mehr schickt, wird getrennt. */
+  messagesPerSecond: number;
+  /** Erlaubte kurze Spitze an Nachrichten pro Verbindung. */
+  messageBurst: number;
+  /** Neue Räume pro IP-Adresse und Minute. */
+  roomCreatesPerMinute: number;
+  /**
+   * Header mit der echten Client-IP hinter einem Proxy (bei Fly.io "fly-client-ip").
+   * Leer = Adresse der TCP-Verbindung. Nur setzen, wenn ein Proxy den Header garantiert setzt.
+   */
+  clientIpHeader: string;
   /** Verzeichnis mit dem gebauten Client (vite build); leer = keine statischen Dateien. */
   staticDir: string;
 }
@@ -29,6 +42,11 @@ export const DEFAULT_SERVER_CONFIG: ServerConfig = {
   maxRooms: 500,
   heartbeatMs: 10000,
   reconnectGraceMs: 60000,
+  maxConnectionsPerIp: 10,
+  messagesPerSecond: 20,
+  messageBurst: 40,
+  roomCreatesPerMinute: 6,
+  clientIpHeader: "",
   staticDir: "dist/client",
 };
 
@@ -51,7 +69,7 @@ export function makeFullConfig(file: ConfigFile = {}): FullConfig {
 
 /**
  * Lädt die Config: optional eine JSON-Datei (Pfad aus PIXYCLES_CONFIG),
- * danach überschreibt die Umgebungsvariable PORT den Port.
+ * danach überschreiben die Umgebungsvariablen PORT und PIXYCLES_CLIENT_IP_HEADER die Datei.
  */
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): FullConfig {
   let file: ConfigFile = {};
@@ -59,5 +77,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): FullConfig {
     file = JSON.parse(readFileSync(env.PIXYCLES_CONFIG, "utf8")) as ConfigFile;
   }
   if (env.PORT) file = { ...file, server: { ...file.server, port: Number(env.PORT) } };
+  if (env.PIXYCLES_CLIENT_IP_HEADER !== undefined)
+    file = { ...file, server: { ...file.server, clientIpHeader: env.PIXYCLES_CLIENT_IP_HEADER } };
   return makeFullConfig(file);
 }

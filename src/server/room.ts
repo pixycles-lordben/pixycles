@@ -19,6 +19,8 @@ export interface Connection {
   send(msg: ServerMessage): void;
   /** Optional: Verbindung serverseitig schließen (z. B. wenn ein Rejoin sie ersetzt). */
   close?(): void;
+  /** Optional: darf diese Verbindung gerade einen neuen Raum anlegen (Limit pro IP)? */
+  canCreateRoom?(): boolean;
 }
 
 /** Fehler, der als `error`-Nachricht an den Client geht. */

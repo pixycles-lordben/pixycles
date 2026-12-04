@@ -21,6 +21,11 @@
     "maxRooms": 500,
     "heartbeatMs": 10000,
     "reconnectGraceMs": 60000,
+    "maxConnectionsPerIp": 10,
+    "messagesPerSecond": 20,
+    "messageBurst": 40,
+    "roomCreatesPerMinute": 6,
+    "clientIpHeader": "",
     "staticDir": "dist/client"
   }
 }
