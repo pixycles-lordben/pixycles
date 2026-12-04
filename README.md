@@ -129,6 +129,10 @@ Der Server ist maßgeblich: Er würfelt die Explosionen und schickt den Clients 
 Noch mit dem Original-Verhalten abzugleichen: Feldgröße (320×200) und Geschwindigkeit,
 Startpositionen bei 6 Spielern, Punkteformel.
 
+## Autor
+
+Erstellt von LordBen.
+
 ## Lizenzen
 
 Schrift: eigene 8×8-Pixelschrift „Pixycles“, gehört zum Projekt. Die Zeichen sind als Raster in

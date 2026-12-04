@@ -6,6 +6,8 @@ import { VERSION_LABEL } from "./version.js";
 
 /** Zeilen eines Textbildschirms (40x25 wie beim C64). */
 const SCREEN_ROWS = 25;
+/** Nutzbare Spalten zwischen linkem und rechtem Rand (40 minus je 1 Zeichen Abstand). */
+const TEXT_COLUMNS = 38;
 
 export type RoomMsg = Extract<ServerMessage, { t: "room" }>;
 export type RoundEndMsg = Extract<ServerMessage, { t: "roundEnd" }>;
@@ -155,7 +157,12 @@ export function introScreen(v: ViewState, a: Actions): HTMLElement {
     errorRow(v),
   ];
   // Hinweis auf das Original und Version stehen immer in den letzten beiden Zeilen
-  const footer = [center("HOMAGE TO UT2 BY OLIVER STILLER", "dim"), h("div", { class: "row right dim" }, VERSION_LABEL)];
+  // Letzte Zeile: links der Autor, rechts die Version (38 nutzbare Spalten zwischen den Rändern)
+  const credit = "CREATED BY LORDBEN";
+  const footer = [
+    center("HOMAGE TO UT2 BY OLIVER STILLER", "dim"),
+    row(h("span", { class: "dim" }, pad(credit, TEXT_COLUMNS - VERSION_LABEL.length) + VERSION_LABEL)),
+  ];
   // Der Titel ist doppelt hoch (2 Zeilen); unten bleibt eine Zeile Abstand zum Rahmen
   while (rows.length + 1 < SCREEN_ROWS - 1 - footer.length) rows.push(blank());
   return h("div", { class: "text" }, ...rows, ...footer);
