@@ -1,11 +1,11 @@
-# Prüft jeden Push und jede Pull-Request; deployt Pushes auf main zu Fly.io, wenn alles grün ist.
-name: Test und Deployment
+# Checks every push and pull request; deploys pushes to main to Fly.io when everything is green.
+name: Test and deploy
 
 on:
   push:
     branches: [main]
   pull_request:
-  workflow_dispatch: # manuell auslösbar unter "Actions"
+  workflow_dispatch: # can be triggered manually under "Actions"
 
 jobs:
   test:
@@ -14,7 +14,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
-          node-version: 26 # wie im Dockerfile
+          node-version: 26 # as in the Dockerfile
           cache: npm
       - run: npm ci
       - run: npm run typecheck
@@ -25,15 +25,15 @@ jobs:
     needs: test
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    # Nie zwei Deployments gleichzeitig; ein laufendes wird zu Ende geführt
+    # Never two deployments at once; a running one is completed
     concurrency:
       group: fly-deploy
       cancel-in-progress: false
     steps:
       - uses: actions/checkout@v7
       - uses: superfly/flyctl-actions/setup-flyctl@master
-      # --ha=false: genau eine Maschine, die Räume liegen im Arbeitsspeicher
-      # GIT_SHA: Commit für die Versionsanzeige im Startbildschirm
+      # --ha=false: exactly one machine, rooms live in memory
+      # GIT_SHA: commit for the version label on the start screen
       - run: flyctl deploy --remote-only --ha=false --build-arg GIT_SHA=${{ github.sha }}
         env:
           FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}

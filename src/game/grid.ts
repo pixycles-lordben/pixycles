@@ -1,4 +1,4 @@
-/** Zellinhalt: 0 = leer, 1 = Rand, 2 + Slot = Spur des Spielers in diesem Slot. */
+/** Cell content: 0 = empty, 1 = border, 2 + slot = trail of the player in that slot. */
 export const EMPTY = 0;
 export const BORDER = 1;
 const TRAIL_BASE = 2;
@@ -18,7 +18,7 @@ export class Grid {
     this.cells = new Uint8Array(width * height);
   }
 
-  /** Leeres Feld mit 1 Zelle breitem Rand rundherum. */
+  /** Empty field with a 1 cell wide border all around. */
   static withBorder(width: number, height: number): Grid {
     const g = new Grid(width, height);
     for (let x = 0; x < width; x++) {
@@ -52,7 +52,7 @@ export class Grid {
     return this.get(x, y) !== EMPTY;
   }
 
-  /** Slot des Spielers, dem die Spur gehört, oder null bei Rand/leer. */
+  /** Slot of the player owning the trail, or null for border/empty. */
   trailOwner(x: number, y: number): number | null {
     const v = this.get(x, y);
     return v >= TRAIL_BASE ? v - TRAIL_BASE : null;

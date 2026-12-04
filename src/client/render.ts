@@ -2,17 +2,17 @@ import { BORDER, EMPTY, MAX_PLAYERS, trailCell } from "../game/grid.js";
 import { LINK_DIRS, LINK_DOWN, LINK_LEFT, LINK_RIGHT, LINK_UP, type Field } from "./field.js";
 import { pixelOf, type ColorScheme } from "./palette.js";
 
-/** Größter ganzzahliger Faktor, mit dem w x h in den verfügbaren Platz passt (mindestens 1). */
+/** Largest integer factor with which w x h fits into the available space (at least 1). */
 export function fitScale(availW: number, availH: number, w: number, h: number): number {
   return Math.max(1, Math.floor(Math.min(availW / w, availH / h)));
 }
 
-/** Blinkfrequenz der eigenen Startposition während des Countdowns. */
+/** Blink rate of the own start position during the countdown. */
 const BLINK_MS = 120;
 
 /**
- * Lage der Linie innerhalb einer Zelle von k x k Bildschirmpixeln: etwa 2/3 der Zelle,
- * der Rest bleibt als Fuge zur Nachbarzelle frei (bei k = 3: 2 Pixel Linie, 1 Pixel Fuge).
+ * Position of the line within a cell of k x k screen pixels: about 2/3 of the cell,
+ * the rest stays free as a gap to the neighboring cell (for k = 3: 2 pixels line, 1 pixel gap).
  */
 export function lineGeometry(k: number): { offset: number; thickness: number } {
   const thickness = Math.max(1, Math.round((k * 2) / 3));
@@ -20,8 +20,8 @@ export function lineGeometry(k: number): { offset: number; thickness: number } {
 }
 
 /**
- * Zeichnet eine Zelle als k x k Block in `buf` (Zeilenlänge `stride`): Hintergrund, darauf das
- * Linienstück in der Mitte, verlängert bis zum Zellrand in jede verbundene Richtung (`mask`).
+ * Draws a cell as a k x k block into `buf` (row length `stride`): background, on top the
+ * line piece in the middle, extended to the cell edge in every linked direction (`mask`).
  */
 export function drawCell(
   buf: Uint32Array,
@@ -50,25 +50,25 @@ export function drawCell(
 }
 
 /**
- * Zeichnet das Feld in voller Bildschirmauflösung: jede Zelle als Block von k x k Gerätepixeln,
- * Linien dünner als die Zelle. Neu gezeichnet werden nur Zellen, deren Aussehen sich geändert hat.
+ * Draws the field at full screen resolution: every cell as a block of k x k device pixels,
+ * lines thinner than the cell. Only cells whose look has changed are redrawn.
  */
 export class Renderer {
   private ctx: CanvasRenderingContext2D;
   private image: ImageData | null = null;
   private buf: Uint32Array | null = null;
-  /** Zellwert -> Pixelfarbe. */
+  /** Cell value -> pixel color. */
   private readonly lut = new Uint32Array(256);
-  /** Pixel je Zelle (ganzzahlig, in Gerätepixeln). */
+  /** Pixels per cell (integer, in device pixels). */
   private k = 1;
-  /** Je Zelle, was zuletzt gezeichnet wurde (Wert | Maske << 8); -1 = neu zeichnen. */
+  /** Per cell, what was drawn last (value | mask << 8); -1 = redraw. */
   private drawn = new Int32Array(0);
-  /** Sichtbarer Wert je Zelle im aktuellen Bild (wiederverwendet). */
+  /** Visible value per cell in the current frame (reused). */
   private visible = new Uint8Array(0);
 
   constructor(readonly canvas: HTMLCanvasElement) {
     const ctx = canvas.getContext("2d", { alpha: false });
-    if (!ctx) throw new Error("Canvas 2D wird nicht unterstützt");
+    if (!ctx) throw new Error("Canvas 2D is not supported");
     this.ctx = ctx;
   }
 
@@ -80,7 +80,7 @@ export class Renderer {
     this.drawn.fill(-1);
   }
 
-  /** Pixel je Zelle; kommt aus dem Layout (ganzzahliger Skalierungsfaktor). */
+  /** Pixels per cell; comes from the layout (integer scale factor). */
   setCellSize(k: number): void {
     this.k = Math.max(1, Math.floor(k));
   }
@@ -99,7 +99,7 @@ export class Renderer {
   }
 
   /**
-   * @param blinkId Spieler, dessen Position während des Countdowns blinkt (der eigene).
+   * @param blinkId Player whose position blinks during the countdown (one's own).
    */
   draw(field: Field, now: number, blinkId: string | null): void {
     const w = field.width;
@@ -114,7 +114,7 @@ export class Renderer {
     if (field.pendingClears.size === 0) visible.set(cells);
     else for (let i = 0; i < cells.length; i++) visible[i] = field.visibleCell(i, now);
 
-    // Partikel und blinkende Startposition liegen über dem Feld, ohne Verbindungen
+    // Particles and the blinking start position lie above the field, without links
     const overlay = new Map<number, number>();
     for (const p of field.particles) {
       const pos = field.particlePosition(p, now);
@@ -138,7 +138,7 @@ export class Renderer {
         if (over !== undefined) value = over;
         else if (value !== EMPTY) {
           const l = links[i]!;
-          // Verbunden nur, wenn beide Zellen es so sehen und der Nachbar noch sichtbar ist
+          // Linked only if both cells agree and the neighbor is still visible
           for (const d of LINK_DIRS) {
             if (!(l & d.bit)) continue;
             const j = i + d.dy * w + d.dx;

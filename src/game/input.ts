@@ -2,14 +2,14 @@ import type { Turn } from "./direction.js";
 
 interface QueuedTurn {
   turn: Turn;
-  /** Frühester Tick, in dem der Befehl angewendet werden darf. */
+  /** Earliest tick in which the command may be applied. */
   applyAt: number;
 }
 
 /**
- * Eingabepuffer eines Spielers. Jeder Tick verbraucht höchstens einen Befehl,
- * sodass schnelle Doppeltipps (z. B. 2x rechts = Wende) über zwei Ticks erhalten bleiben.
- * Laufende Nummern (seq) verhindern doppelt oder veraltet zugestellte Befehle.
+ * Input buffer of a player. Every tick consumes at most one command,
+ * so fast double taps (e.g. 2x right = U-turn) are kept across two ticks.
+ * Sequence numbers (seq) prevent commands delivered twice or out of date.
  */
 export class InputBuffer {
   private queue: QueuedTurn[] = [];
@@ -17,7 +17,7 @@ export class InputBuffer {
 
   constructor(private readonly capacity: number) {}
 
-  /** Gibt false zurück, wenn der Befehl verworfen wurde (alte seq oder Puffer voll). */
+  /** Returns false if the command was dropped (old seq or buffer full). */
   push(turn: Turn, seq: number, applyAt: number): boolean {
     if (seq <= this.lastSeq) return false;
     if (this.queue.length >= this.capacity) return false;
@@ -26,7 +26,7 @@ export class InputBuffer {
     return true;
   }
 
-  /** Nimmt den ältesten Befehl, der in `tick` fällig ist. */
+  /** Takes the oldest command that is due in `tick`. */
   take(tick: number): Turn | null {
     const head = this.queue[0];
     if (!head || head.applyAt > tick) return null;
@@ -34,7 +34,7 @@ export class InputBuffer {
     return head.turn;
   }
 
-  /** Neue Verbindung (Wiedereinstieg): laufende Nummern beginnen von vorn. */
+  /** New connection (rejoin): sequence numbers start over. */
   resetSequence(): void {
     this.lastSeq = -Infinity;
   }

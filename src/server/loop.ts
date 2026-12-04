@@ -1,7 +1,7 @@
 /**
- * Fester Zeitschritt: ruft `onStep` im Mittel `1000 / stepMs` mal pro Sekunde auf.
- * Verspätete Schritte werden nachgeholt (höchstens `maxCatchUp` auf einmal);
- * nach einem langen Hänger wird nicht nachgeholt, sondern neu aufgesetzt.
+ * Fixed time step: calls `onStep` on average `1000 / stepMs` times per second.
+ * Late steps are caught up (at most `maxCatchUp` at once);
+ * after a long stall it does not catch up but starts over.
  */
 export function startLoop(
   stepMs: number,

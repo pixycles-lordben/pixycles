@@ -1,12 +1,12 @@
 import type { ClientMessage, ServerMessage } from "../shared/protocol.js";
 
-/** Dünne Hülle um die WebSocket-Verbindung zum Spielserver. */
+/** Thin wrapper around the WebSocket connection to the game server. */
 export class Net {
   private constructor(private readonly ws: WebSocket) {}
 
   static connect(
     onMessage: (m: ServerMessage) => void,
-    /** code 4000 = vom Server ersetzt (dieselbe Sitzung wurde woanders fortgesetzt). */
+    /** code 4000 = replaced by the server (the same session was continued elsewhere). */
     onClose: (code: number) => void,
     url = `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws`,
   ): Promise<Net> {
@@ -22,7 +22,7 @@ export class Net {
       };
       ws.onclose = (e) => {
         if (opened) onClose(e.code);
-        else reject(new Error("Keine Verbindung zum Server"));
+        else reject(new Error("No connection to the server"));
       };
     });
   }

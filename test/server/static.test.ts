@@ -24,22 +24,22 @@ afterAll(async () => {
   rmSync(dir, { recursive: true, force: true });
 });
 
-describe("Client-Dateien", () => {
-  it("liefert index.html für / (auch mit ?room=CODE)", async () => {
+describe("client files", () => {
+  it("serves index.html for / (also with ?room=CODE)", async () => {
     const res = await fetch(`${base}/?room=ABCD`);
     expect(res.status).toBe(200);
     expect(res.headers.get("content-type")).toContain("text/html");
     expect(await res.text()).toContain("PIXYCLES");
   });
 
-  it("Assets mit Hash werden lange gecacht", async () => {
+  it("hashed assets are cached for a long time", async () => {
     const res = await fetch(`${base}/assets/app-123.js`);
     expect(res.status).toBe(200);
     expect(res.headers.get("content-type")).toContain("text/javascript");
     expect(res.headers.get("cache-control")).toContain("immutable");
   });
 
-  it("nichts außerhalb des Verzeichnisses, unbekannte Pfade sind 404", async () => {
+  it("nothing outside the directory, unknown paths are 404", async () => {
     for (const path of ["/../secret.txt", "/%2e%2e/secret.txt", "/..%2fsecret.txt", "/missing.js"]) {
       const res = await fetch(base + path);
       expect(res.status, path).toBe(404);

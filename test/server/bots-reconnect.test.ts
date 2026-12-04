@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { decodeCells, encodeCells } from "../../src/shared/protocol.js";
 import { FakeConn, setup } from "./helpers.js";
 
-describe("Bots im Raum", () => {
-  it("Host fügt Bots hinzu und entfernt sie; Bots sind immer bereit", () => {
+describe("bots in the room", () => {
+  it("host adds and removes bots; bots are always ready", () => {
     const { send, roomWith } = setup();
     const { conns } = roomWith(["Anna"], { ready: false });
     send(conns[0]!, { t: "addBot" });
@@ -19,7 +19,7 @@ describe("Bots im Raum", () => {
     expect(members.map((m) => m.name)).toEqual(["Anna", "BOT1"]);
   });
 
-  it("nur der Host, nur in der Lobby, nicht über die Raumgröße hinaus", () => {
+  it("host only, lobby only, not beyond the room size", () => {
     const { send, roomWith } = setup({ server: { maxPlayersPerRoom: 3 } });
     const { conns } = roomWith(["Anna", "Bob"]);
     send(conns[1]!, { t: "addBot" });
@@ -32,7 +32,7 @@ describe("Bots im Raum", () => {
     expect(conns[0]!.last("error")!.code).toBe("wrong_phase");
   });
 
-  it("ein Mensch und ein Bot können spielen; der Bot lenkt selbst", () => {
+  it("one human and one bot can play; the bot steers itself", () => {
     const { send, roomWith, runUntil } = setup({ game: { width: 80, height: 50, startInset: 8 } });
     const { conns, room } = roomWith(["Anna"]);
     send(conns[0]!, { t: "addBot" });
@@ -40,21 +40,21 @@ describe("Bots im Raum", () => {
     expect(conns[0]!.last("roundStart")!.players.map((p) => p.name)).toEqual(["Anna", "BOT1"]);
     runUntil(() => conns[0]!.all("roundEnd").length === 1);
     const botId = room.members[1]!.id;
-    // Anna fährt geradeaus in die Wand, der Bot weicht aus und überlebt
+    // Anna drives straight into the wall, the bot evades and survives
     expect(conns[0]!.last("roundEnd")!.result.winners).toEqual([botId]);
   });
 
-  it("mit einem Menschen und Bots geht es nach dem Scorescreen weiter (nicht zur Lobby)", () => {
+  it("with one human and bots the game continues after the score screen (not to the lobby)", () => {
     const { send, roomWith, runUntil } = setup();
     const { conns } = roomWith(["Anna"]);
     send(conns[0]!, { t: "addBot" });
     send(conns[0]!, { t: "start" });
     runUntil(() => conns[0]!.all("roundEnd").length === 1);
-    send(conns[0]!, { t: "ready", ready: true }); // Bot ist schon bereit
+    send(conns[0]!, { t: "ready", ready: true }); // bot is already ready
     runUntil(() => conns[0]!.all("roundStart").length === 2, 2);
   });
 
-  it("ein Raum nur mit Bots wird gelöscht", () => {
+  it("a room with only bots is deleted", () => {
     const { send, manager, roomWith } = setup();
     const { conns } = roomWith(["Anna"]);
     send(conns[0]!, { t: "addBot" });
@@ -64,7 +64,7 @@ describe("Bots im Raum", () => {
 });
 
 describe("Reconnect", () => {
-  it("welcome enthält einen geheimen Token", () => {
+  it("welcome contains a secret token", () => {
     const { roomWith } = setup();
     const { conns } = roomWith(["Anna", "Bob"]);
     const [a, b] = conns.map((c) => c.last("welcome")!.token);
@@ -72,7 +72,7 @@ describe("Reconnect", () => {
     expect(a).not.toBe(b);
   });
 
-  it("nach Abbruch mitten in der Runde: gleiche ID, Snapshot des Feldes, Steuern geht wieder", () => {
+  it("after a drop in the middle of a round: same ID, snapshot of the field, steering works again", () => {
     const { send, manager, roomWith, runUntil, clock } = setup();
     const { conns, code, ids, room } = roomWith(["Anna", "Bob", "Carl"]);
     send(conns[0]!, { t: "start" });
@@ -95,11 +95,11 @@ describe("Reconnect", () => {
 
     send(c, { t: "turn", turn: "left", seq: 1 });
     runUntil(() => c.all("tick").length === 1);
-    expect(room.round!.player(ids[2]!).dir).toBe(0); // war rechts (1), links abgebogen = hoch
+    expect(room.round!.player(ids[2]!).dir).toBe(0); // was right (1), turned left = up
     expect(clock.t).toBeGreaterThan(0);
   });
 
-  it("nach Wiedereinstieg zählen laufende Nummern neu (Client wurde neu geladen)", () => {
+  it("after a rejoin sequence numbers start over (client was reloaded)", () => {
     const { send, manager, roomWith, runUntil } = setup();
     const { conns, code, ids, room } = roomWith(["Anna", "Bob", "Carl"]);
     send(conns[0]!, { t: "start" });
@@ -116,7 +116,7 @@ describe("Reconnect", () => {
     expect(room.round!.player(ids[2]!).dir).toBe((before + 1) % 4);
   });
 
-  it("Wiedereinstieg im Countdown liefert die Restzeit", () => {
+  it("rejoin during the countdown returns the remaining time", () => {
     const { send, manager, roomWith, advance } = setup({ server: { roundStartDelayMs: 1000 } });
     const { conns, code, ids } = roomWith(["Anna", "Bob"]);
     send(conns[0]!, { t: "start" });
@@ -127,12 +127,12 @@ describe("Reconnect", () => {
     send(c, { t: "rejoin", code, id: ids[1], token });
     const snap = c.last("snapshot")!;
     expect(snap.tick).toBe(0);
-    // Zeit läuft in Tick-Schritten (16,7 ms): ca. 383 ms vergangen
+    // time runs in tick steps (16.7 ms): about 383 ms passed
     expect(snap.startsInMs).toBeGreaterThan(550);
     expect(snap.startsInMs).toBeLessThanOrEqual(650);
   });
 
-  it("Wiedereinstieg im Scorescreen liefert das letzte Rundenende", () => {
+  it("rejoin on the score screen returns the last end of round", () => {
     const { send, manager, roomWith, runUntil } = setup();
     const { conns, code, ids } = roomWith(["Anna", "Bob", "Carl"]);
     send(conns[0]!, { t: "start" });
@@ -147,7 +147,7 @@ describe("Reconnect", () => {
     expect(end.continueInMs).toBeLessThanOrEqual(1000);
   });
 
-  it("falscher Token oder unbekannter Raum: rejoin_failed", () => {
+  it("wrong token or unknown room: rejoin_failed", () => {
     const { send, roomWith } = setup();
     const { conns, code, ids } = roomWith(["Anna", "Bob"]);
     const c = new FakeConn();
@@ -157,7 +157,7 @@ describe("Reconnect", () => {
     expect(c.last("error")!.code).toBe("rejoin_failed");
   });
 
-  it("in der Lobby verlassen = weg; Rejoin schlägt fehl", () => {
+  it("leaving in the lobby = gone; rejoin fails", () => {
     const { send, manager, roomWith } = setup();
     const { conns, code, ids } = roomWith(["Anna", "Bob"]);
     const token = conns[1]!.last("welcome")!.token;
@@ -167,7 +167,7 @@ describe("Reconnect", () => {
     expect(c.last("error")!.code).toBe("rejoin_failed");
   });
 
-  it("neue Verbindung ersetzt eine noch offene alte (z. B. hängende Verbindung)", () => {
+  it("a new connection replaces an old one still open (e.g. a hanging connection)", () => {
     const { send, manager, roomWith } = setup();
     const { conns, code, ids, room } = roomWith(["Anna", "Bob"]);
     let closed = false;
@@ -177,11 +177,11 @@ describe("Reconnect", () => {
     expect(closed).toBe(true);
     expect(room.member(ids[1]!)!.conn).toBe(c);
     expect(manager.session(conns[1]!)).toBeUndefined();
-    manager.handleClose(conns[1]!); // spätes close der alten Verbindung ändert nichts
+    manager.handleClose(conns[1]!); // late close of the old connection changes nothing
     expect(room.member(ids[1]!)!.conn).toBe(c);
   });
 
-  it("Raum bleibt während der Gnadenfrist erhalten, auch wenn niemand verbunden ist", () => {
+  it("room is kept during the grace period, even if nobody is connected", () => {
     const { send, manager, roomWith, advance } = setup({ server: { reconnectGraceMs: 5000 } });
     const { conns, code, ids } = roomWith(["Anna", "Bob"]);
     send(conns[0]!, { t: "start" });
@@ -200,8 +200,8 @@ describe("Reconnect", () => {
   });
 });
 
-describe("Feld-Kodierung", () => {
-  it("encodeCells/decodeCells sind verlustfrei", () => {
+describe("field encoding", () => {
+  it("encodeCells/decodeCells are lossless", () => {
     const cells = new Uint8Array(320 * 200);
     for (let i = 0; i < cells.length; i++) cells[i] = (i * 7) % 8;
     expect(decodeCells(encodeCells(cells))).toEqual(cells);

@@ -1,35 +1,35 @@
 /**
- * Zentrale Spiel-Konfiguration. Alle Werte hier sind Startwerte und
- * können per `makeConfig({...})` überschrieben werden (später z. B. aus einer JSON-Datei).
+ * Central game configuration. All values here are defaults and
+ * can be overridden with `makeConfig({...})` (e.g. from a JSON file).
  *
- * Offene Annahmen laut SPEC.md: Feldgröße, Geschwindigkeit, Startpositionen.
+ * Open assumptions according to SPEC.md: field size, speed, start positions.
  */
 export interface ExplosionConfig {
-  /** Anzahl der Partikel pro Explosion. */
+  /** Number of particles per explosion. */
   particleCount: number;
-  /** Minimale Reichweite eines Partikels in Zellen (inklusive). */
+  /** Minimum range of a particle in cells (inclusive). */
   minRange: number;
-  /** Maximale Reichweite eines Partikels in Zellen (inklusive). */
+  /** Maximum range of a particle in cells (inclusive). */
   maxRange: number;
   /**
-   * false: Ein Partikel fliegt durch Wände hindurch und löscht jede Wand-Zelle auf seinem Weg.
-   * true:  Ein Partikel bleibt an der ersten Wand-Zelle stehen, die es löscht.
+   * false: a particle flies through walls and deletes every wall cell on its way.
+   * true:  a particle stops at the first wall cell it deletes.
    */
   particleStopsAtWall: boolean;
 }
 
 export interface GameConfig {
-  /** Logische Feldbreite in Zellen (inkl. 1 Zelle Rand links und rechts). */
+  /** Logical field width in cells (including 1 border cell left and right). */
   width: number;
-  /** Logische Feldhöhe in Zellen (inkl. 1 Zelle Rand oben und unten). */
+  /** Logical field height in cells (including 1 border cell at the top and bottom). */
   height: number;
-  /** Server-Ticks pro Sekunde. */
+  /** Server ticks per second. */
   tickRate: number;
-  /** Feste Eingabeverzögerung in Ticks (0 = Eingabe wird im nächsten Tick angewendet). */
+  /** Fixed input delay in ticks (0 = input is applied in the next tick). */
   inputDelayTicks: number;
-  /** Maximale Anzahl gepufferter Abbiege-Befehle pro Spieler. */
+  /** Maximum number of buffered turn commands per player. */
   inputBufferSize: number;
-  /** Horizontaler Abstand der Startpositionen vom Rand (in Zellen). */
+  /** Horizontal distance of the start positions from the border (in cells). */
   startInset: number;
   explosion: ExplosionConfig;
 }
@@ -37,7 +37,7 @@ export interface GameConfig {
 export const DEFAULT_CONFIG: GameConfig = {
   width: 320,
   height: 200,
-  tickRate: 42, // 1 Feld pro Tick; 70 % der ursprünglichen 60
+  tickRate: 42, // 1 cell per tick; 70 % of the original 60
   inputDelayTicks: 0,
   inputBufferSize: 8,
   startInset: 32,
@@ -65,17 +65,17 @@ export function makeConfig(overrides: ConfigOverrides = {}): GameConfig {
 
 export function validateConfig(cfg: GameConfig): void {
   const fail = (msg: string) => {
-    throw new Error(`Ungültige Config: ${msg}`);
+    throw new Error(`Invalid config: ${msg}`);
   };
-  if (!Number.isInteger(cfg.width) || cfg.width < 5) fail("width muss eine ganze Zahl >= 5 sein");
-  if (!Number.isInteger(cfg.height) || cfg.height < 5) fail("height muss eine ganze Zahl >= 5 sein");
-  if (!(cfg.tickRate > 0)) fail("tickRate muss > 0 sein");
-  if (!Number.isInteger(cfg.inputDelayTicks) || cfg.inputDelayTicks < 0) fail("inputDelayTicks muss >= 0 sein");
-  if (!Number.isInteger(cfg.inputBufferSize) || cfg.inputBufferSize < 1) fail("inputBufferSize muss >= 1 sein");
+  if (!Number.isInteger(cfg.width) || cfg.width < 5) fail("width must be an integer >= 5");
+  if (!Number.isInteger(cfg.height) || cfg.height < 5) fail("height must be an integer >= 5");
+  if (!(cfg.tickRate > 0)) fail("tickRate must be > 0");
+  if (!Number.isInteger(cfg.inputDelayTicks) || cfg.inputDelayTicks < 0) fail("inputDelayTicks must be >= 0");
+  if (!Number.isInteger(cfg.inputBufferSize) || cfg.inputBufferSize < 1) fail("inputBufferSize must be >= 1");
   if (!Number.isInteger(cfg.startInset) || cfg.startInset < 1 || cfg.startInset >= cfg.width / 2)
-    fail("startInset muss zwischen 1 und width/2 liegen");
+    fail("startInset must be between 1 and width/2");
   const e = cfg.explosion;
-  if (!Number.isInteger(e.particleCount) || e.particleCount < 0) fail("explosion.particleCount muss >= 0 sein");
-  if (!Number.isInteger(e.minRange) || e.minRange < 1) fail("explosion.minRange muss >= 1 sein");
-  if (!Number.isInteger(e.maxRange) || e.maxRange < e.minRange) fail("explosion.maxRange muss >= minRange sein");
+  if (!Number.isInteger(e.particleCount) || e.particleCount < 0) fail("explosion.particleCount must be >= 0");
+  if (!Number.isInteger(e.minRange) || e.minRange < 1) fail("explosion.minRange must be >= 1");
+  if (!Number.isInteger(e.maxRange) || e.maxRange < e.minRange) fail("explosion.maxRange must be >= minRange");
 }

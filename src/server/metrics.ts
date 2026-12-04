@@ -1,11 +1,11 @@
 /**
- * Spielstatistik im Prometheus-Textformat (wird z. B. von Fly.io abgeholt).
- * Nur Zahlen: keine Namen, keine IP-Adressen, nichts, was einen Spieler wiedererkennbar macht.
+ * Game metrics in the Prometheus text format (scraped e.g. by Fly.io).
+ * Numbers only: no names, no IP addresses, nothing that makes a player recognizable.
  */
 
 export type LimitKind = "connection" | "message" | "create";
 
-/** Momentaufnahme, die der RoomManager beim Abholen liefert. */
+/** Snapshot provided by the RoomManager when scraped. */
 export interface LiveStats {
   playersOnline: number;
   rooms: number;
@@ -15,7 +15,7 @@ export interface LiveStats {
 export class Metrics {
   roomsCreated = 0;
   joins = 0;
-  /** Beendete Runden, nach Anzahl Mitfahrender und davon Menschen ("players/humans"). */
+  /** Finished rounds, by number of participants and how many of them are human ("players/humans"). */
   readonly rounds = new Map<string, number>();
   readonly limited: Record<LimitKind, number> = { connection: 0, message: 0, create: 0 };
 
@@ -36,17 +36,17 @@ export class Metrics {
       out.push(`# HELP ${name} ${help}`, `# TYPE ${name} ${type}`);
       for (const [labels, value] of lines) out.push(`${name}${labels} ${value}`);
     };
-    metric("pixycles_players_online", "gauge", "Verbundene menschliche Spieler", [["", live.playersOnline]]);
-    metric("pixycles_rooms", "gauge", "Vorhandene Räume", [["", live.rooms]]);
-    metric("pixycles_rooms_playing", "gauge", "Räume mit laufendem Spiel (Countdown, Runde, Scorescreen)", [["", live.roomsPlaying]]);
-    metric("pixycles_connections", "gauge", "Offene WebSocket-Verbindungen", [["", live.connections]]);
-    metric("pixycles_rooms_created_total", "counter", "Angelegte Räume", [["", this.roomsCreated]]);
-    metric("pixycles_joins_total", "counter", "Beitritte zu Räumen (ohne Wiedereinstiege)", [["", this.joins]]);
+    metric("pixycles_players_online", "gauge", "Connected human players", [["", live.playersOnline]]);
+    metric("pixycles_rooms", "gauge", "Existing rooms", [["", live.rooms]]);
+    metric("pixycles_rooms_playing", "gauge", "Rooms with a running game (countdown, round, score screen)", [["", live.roomsPlaying]]);
+    metric("pixycles_connections", "gauge", "Open WebSocket connections", [["", live.connections]]);
+    metric("pixycles_rooms_created_total", "counter", "Rooms created", [["", this.roomsCreated]]);
+    metric("pixycles_joins_total", "counter", "Joins to rooms (without rejoins)", [["", this.joins]]);
     const rounds = [...this.rounds].sort(([a], [b]) => a.localeCompare(b));
     metric(
       "pixycles_rounds_total",
       "counter",
-      "Beendete Runden nach Anzahl Mitfahrender und davon Menschen",
+      "Finished rounds by number of participants and how many of them are human",
       rounds.map(([key, v]) => {
         const [players, humans] = key.split("/");
         return [`{players="${players}",humans="${humans}"}`, v];
@@ -55,7 +55,7 @@ export class Metrics {
     metric(
       "pixycles_rate_limited_total",
       "counter",
-      "Durch Schutzgrenzen abgelehnte Verbindungen, Nachrichten und Räume",
+      "Connections, messages and rooms rejected by the protection limits",
       (Object.keys(this.limited) as LimitKind[]).map((k) => [`{kind="${k}"}`, this.limited[k]]),
     );
     return out.join("\n") + "\n";

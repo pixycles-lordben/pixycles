@@ -1,8 +1,8 @@
 import type { IncomingMessage } from "node:http";
 
 /**
- * Token-Bucket: erlaubt kurze Spitzen bis `burst`, im Mittel `ratePerSec` Aktionen pro Sekunde.
- * Zeit in Millisekunden (wird übergeben, damit Tests ohne Uhr auskommen).
+ * Token bucket: allows short bursts up to `burst`, on average `ratePerSec` actions per second.
+ * Time in milliseconds (passed in, so tests need no clock).
  */
 export class TokenBucket {
   private tokens: number;
@@ -24,7 +24,7 @@ export class TokenBucket {
     return true;
   }
 
-  /** Voll aufgefüllt, also ohne Wirkung und verzichtbar. */
+  /** Completely refilled, i.e. without effect and can be dropped. */
   isFull(now: number): boolean {
     this.refill(now);
     return this.tokens >= this.burst;
@@ -42,14 +42,14 @@ export interface IpLimitConfig {
   roomCreatesPerMinute: number;
 }
 
-/** Begrenzt gleichzeitige Verbindungen und neue Räume pro IP-Adresse. */
+/** Limits concurrent connections and new rooms per IP address. */
 export class IpLimits {
   private readonly connections = new Map<string, number>();
   private readonly creates = new Map<string, TokenBucket>();
 
   constructor(private readonly cfg: IpLimitConfig) {}
 
-  /** Neue Verbindung anmelden; `false`, wenn die IP schon zu viele hat (dann nicht mitgezählt). */
+  /** Registers a new connection; `false` if the IP already has too many (then it is not counted). */
   connect(ip: string): boolean {
     const n = this.connections.get(ip) ?? 0;
     if (n >= this.cfg.maxConnectionsPerIp) return false;
@@ -73,7 +73,7 @@ export class IpLimits {
     return bucket.take(now);
   }
 
-  /** Entfernt Einträge ohne Wirkung, damit der Speicher nicht mit jeder IP wächst. */
+  /** Removes entries without effect, so memory does not grow with every IP. */
   prune(now: number): void {
     for (const [ip, bucket] of this.creates) if (bucket.isFull(now)) this.creates.delete(ip);
   }
@@ -84,8 +84,8 @@ export class IpLimits {
 }
 
 /**
- * IP des Clients. Hinter einem Proxy (z. B. Fly.io) steht sie in einem Header; dem wird nur vertraut,
- * wenn er konfiguriert ist – sonst könnte jeder Client sich eine beliebige IP ausdenken.
+ * IP of the client. Behind a proxy (e.g. Fly.io) it is in a header; that header is only trusted
+ * if it is configured – otherwise any client could make up an arbitrary IP.
  */
 export function clientIp(req: IncomingMessage, header: string): string {
   if (header) {

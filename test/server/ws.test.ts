@@ -4,7 +4,7 @@ import { makeFullConfig } from "../../src/server/config.js";
 import { createGameServer, type RunningServer } from "../../src/server/server.js";
 import type { ServerMessage } from "../../src/shared/protocol.js";
 
-/** Kleiner Test-Client über echtes WebSocket. */
+/** Small test client over a real WebSocket. */
 class Client {
   readonly ws: WebSocket;
   readonly msgs: ServerMessage[] = [];
@@ -30,14 +30,14 @@ class Client {
     this.ws.send(JSON.stringify(msg));
   }
 
-  /** Wartet auf die erste (auch schon empfangene) Nachricht, die `pred` erfüllt. */
+  /** Waits for the first message (including already received ones) that satisfies `pred`. */
   waitFor<T extends ServerMessage["t"]>(t: T, pred: (m: Extract<ServerMessage, { t: T }>) => boolean = () => true) {
     type M = Extract<ServerMessage, { t: T }>;
     const match = (m: ServerMessage): m is M => m.t === t && pred(m as M);
     const found = this.msgs.find(match);
     if (found) return Promise.resolve(found as M);
     return new Promise<M>((resolve, reject) => {
-      const timer = setTimeout(() => reject(new Error(`Timeout beim Warten auf ${t}`)), 3000);
+      const timer = setTimeout(() => reject(new Error(`timeout while waiting for ${t}`)), 3000);
       this.waiters.push({
         pred: match,
         resolve: (m) => {
@@ -74,14 +74,14 @@ async function client(port: number) {
   return c;
 }
 
-describe("WebSocket-Server", () => {
-  it("Health-Check antwortet", async () => {
+describe("WebSocket server", () => {
+  it("health check responds", async () => {
     const s = await start();
     const res = await fetch(`http://127.0.0.1:${s.port}/health`);
     expect(await res.json()).toEqual({ ok: true, rooms: 0 });
   });
 
-  it("zwei Clients: Raum erstellen, beitreten, starten, Ticks und Rundenende empfangen", async () => {
+  it("two clients: create room, join, start, receive ticks and end of round", async () => {
     const s = await start();
     const a = await client(s.port);
     const b = await client(s.port);
@@ -100,24 +100,24 @@ describe("WebSocket-Server", () => {
     const first = await b.waitFor("tick");
     expect(first.tick).toBe(1);
 
-    // Egon biegt ab und fährt in den oberen Rand; Whatever überlebt
+    // Egon turns and drives into the top border; Whatever survives
     a.send({ t: "turn", turn: "left", seq: 1 });
     const end = await a.waitFor("roundEnd");
     expect(end.result.reason).toBe("survivor");
     expect(end.messages.at(-1)).toBe("WHATEVER WINS GAME!");
 
-    // Tick-Nummern kommen lückenlos und in Reihenfolge an (vor dem roundEnd)
+    // Tick numbers arrive without gaps and in order (before the roundEnd)
     await b.waitFor("roundEnd");
     const ticks = b.msgs.filter((m) => m.t === "tick").map((m) => (m as { tick: number }).tick);
     expect(ticks).toEqual(ticks.map((_, i) => i + 1));
     expect(ticks.at(-1)).toBe(end.result.tick);
 
-    // nach dem Timeout startet automatisch Runde 2
+    // after the timeout round 2 starts automatically
     const rs2 = await a.waitFor("roundStart", (m) => m.round === 2);
     expect(rs2.round).toBe(2);
   });
 
-  it("Verbindungsabbruch: Raum wird aufgeräumt", async () => {
+  it("dropped connection: room is cleaned up", async () => {
     const s = await start();
     const a = await client(s.port);
     a.send({ t: "create", name: "Egon" });
@@ -128,7 +128,7 @@ describe("WebSocket-Server", () => {
     expect(s.manager.roomCount).toBe(0);
   });
 
-  it("ungültige Nachrichten werden mit einem Fehler beantwortet", async () => {
+  it("invalid messages are answered with an error", async () => {
     const s = await start();
     const a = await client(s.port);
     a.ws.send("hallo");

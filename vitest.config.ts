@@ -1,6 +1,6 @@
 import { defineConfig } from "vitest/config";
 
-// Eigene Config, damit Vitest nicht das Client-root aus vite.config.ts übernimmt.
+// Separate config, so Vitest does not inherit the client root from vite.config.ts.
 export default defineConfig({
   test: {
     root: ".",

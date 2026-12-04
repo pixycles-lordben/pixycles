@@ -7,7 +7,7 @@ import { Dir, makeRound, players, testConfig } from "./helpers.js";
 
 const noRandom = { areaLimit: 600, escapeSearchLimit: 8000, minStraightRun: 4, randomTurnChance: 0 };
 
-/** Lässt alle lebenden Spieler einer Runde per Bot fahren, bis sie endet. */
+/** Lets all living players of a round drive as bots until it ends. */
 function playBots(r: Round, seed: number, maxTicks = 20_000) {
   const rng = seededRng(seed);
   while (!r.ended) {
@@ -17,40 +17,40 @@ function playBots(r: Round, seed: number, maxTicks = 20_000) {
       if (t) r.queueInput(p.id, t, r.tickCount);
     }
     r.tick();
-    if (r.tickCount > maxTicks) throw new Error("Runde endet nicht");
+    if (r.tickCount > maxTicks) throw new Error("round does not end");
   }
   return r.outcome!;
 }
 
-describe("Bot-Hilfsfunktionen", () => {
-  it("erkennt Löcher im Rand", () => {
+describe("bot helpers", () => {
+  it("detects holes in the border", () => {
     const g = Grid.withBorder(21, 11);
     expect(hasHole(g)).toBe(false);
     g.set(0, 5, 0);
     expect(hasHole(g)).toBe(true);
   });
 
-  it("zählt erreichbare Fläche, begrenzt", () => {
-    const g = Grid.withBorder(21, 11); // Innenraum 19 x 9 = 171
+  it("counts the reachable area, limited", () => {
+    const g = Grid.withBorder(21, 11); // interior 19 x 9 = 171
     expect(reachableArea(g, 5, 5, 1000)).toBe(171);
     expect(reachableArea(g, 5, 5, 50)).toBe(50);
-    expect(reachableArea(g, 0, 0, 1000)).toBe(0); // Wand
-    for (let y = 1; y < 10; y++) g.set(10, y, BORDER); // Trennwand
+    expect(reachableArea(g, 0, 0, 1000)).toBe(0); // wall
+    for (let y = 1; y < 10; y++) g.set(10, y, BORDER); // dividing wall
     expect(reachableArea(g, 5, 5, 1000)).toBe(81); // 9 x 9
   });
 
-  it("findet den kürzesten Weg durch ein Loch", () => {
+  it("finds the shortest path through a hole", () => {
     const g = Grid.withBorder(21, 11);
     g.set(20, 3, 0);
-    // Kopf bei (15,5) nach rechts: erst geradeaus (weiter nach rechts) oder hoch
+    // head at (15,5) facing right: first straight on (further right) or up
     const d = escapeDirection(g, 15, 5, Dir.Right, 8000);
     expect([Dir.Right, Dir.Up]).toContain(d);
     expect(escapeDirection(Grid.withBorder(21, 11), 15, 5, Dir.Right, 8000)).toBeNull();
   });
 });
 
-describe("Bot", () => {
-  it("biegt vor einer Wand ab statt hineinzufahren", () => {
+describe("bot", () => {
+  it("turns in front of a wall instead of driving into it", () => {
     const r = makeRound([
       { x: 18, y: 5, dir: Dir.Right },
       { x: 2, y: 9, dir: Dir.Right },
@@ -59,7 +59,7 @@ describe("Bot", () => {
     expect(t).not.toBeNull();
   });
 
-  it("fährt bei freier Bahn geradeaus", () => {
+  it("drives straight when the way is clear", () => {
     const r = makeRound([
       { x: 5, y: 5, dir: Dir.Right },
       { x: 2, y: 9, dir: Dir.Right },
@@ -67,9 +67,9 @@ describe("Bot", () => {
     expect(botTurn(r, "anna", seededRng(1), noRandom)).toBeNull();
   });
 
-  it("wählt die Seite mit mehr Platz", () => {
-    // Annas Spur (hier als Wand) teilt das Feld in Zeile 5; geradeaus ist zu.
-    // Oben bleibt nur Zeile 4 (19 Zellen), unten die Zeilen 6-9 (76 Zellen).
+  it("picks the side with more space", () => {
+    // Anna's trail (here as a wall) splits the field in row 5; straight ahead is blocked.
+    // Above only row 4 remains (19 cells), below rows 6-9 (76 cells).
     const grid = Grid.withBorder(21, 11);
     for (let x = 1; x < 18; x++) grid.set(x, 5, BORDER);
     grid.set(19, 5, BORDER);
@@ -81,20 +81,20 @@ describe("Bot", () => {
       ],
       { grid },
     );
-    expect(botTurn(r, "anna", seededRng(1), noRandom)).toBe("right"); // nach unten
+    expect(botTurn(r, "anna", seededRng(1), noRandom)).toBe("right"); // downwards
   });
 
-  it("überlebt allein deutlich länger als Geradeausfahren", () => {
+  it("survives alone much longer than driving straight", () => {
     const r = new Round({
       players: players(1),
       config: testConfig({ width: 60, height: 40, startInset: 5 }),
       rng: seededRng(3),
     });
     const end = playBots(r, 3);
-    expect(end.players[0]!.deathTick).toBeGreaterThan(300); // geradeaus wären es ~50 Ticks
+    expect(end.players[0]!.deathTick).toBeGreaterThan(300); // driving straight it would be ~50 ticks
   });
 
-  it("nutzt ein Loch im Rand zum Entkommen", () => {
+  it("uses a hole in the border to escape", () => {
     const grid = Grid.withBorder(40, 20);
     grid.set(20, 0, 0);
     const r = new Round({
@@ -111,7 +111,7 @@ describe("Bot", () => {
     expect(end.reason).toBe("escape");
   });
 
-  it("6 Bots spielen eine komplette Runde mit Explosionen (reproduzierbar)", () => {
+  it("6 bots play a complete round with explosions (reproducible)", () => {
     const run = () =>
       playBots(
         new Round({

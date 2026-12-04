@@ -1,4 +1,4 @@
-/** Fahrtrichtung. Bildschirmkoordinaten: y wächst nach unten. */
+/** Driving direction. Screen coordinates: y grows downwards. */
 export enum Dir {
   Up = 0,
   Right = 1,
@@ -6,7 +6,7 @@ export enum Dir {
   Left = 3,
 }
 
-/** Die einzigen zwei Steuerbefehle: relativ links / rechts abbiegen (90 Grad). */
+/** The only two commands: turn left / right relative to the current direction (90 degrees). */
 export type Turn = "left" | "right";
 
 const DX = [0, 1, 0, -1] as const;

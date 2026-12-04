@@ -1,6 +1,6 @@
-# Fly.io-Konfiguration für PIXYCLES.
-# Erstes Deployment:  fly launch --no-deploy --copy-config   (übernimmt diese Datei, legt die App an)
-#                     fly deploy --ha=false                  (genau eine Maschine, siehe unten)
+# Fly.io configuration for PIXYCLES.
+# First deployment:  fly launch --no-deploy --copy-config   (uses this file, creates the app)
+#                    fly deploy --ha=false                  (exactly one machine, see below)
 
 app = "pixycles"
 primary_region = "fra"
@@ -8,12 +8,12 @@ kill_signal = "SIGTERM"
 kill_timeout = "5s"
 
 [env]
-  # Fly setzt diesen Header am Proxy; nur deshalb darf der Server ihm die Client-IP glauben
+  # Fly sets this header at the proxy; only because of that may the server trust it for the client IP
   PIXYCLES_CLIENT_IP_HEADER = "fly-client-ip"
-  # Statistik auf eigenem Port; nicht über die öffentliche Adresse erreichbar
+  # Metrics on a separate port; not reachable via the public address
   PIXYCLES_METRICS_PORT = "9091"
 
-# Fly holt die Statistik intern ab und zeigt sie in seiner Grafana (fly-metrics.net)
+# Fly scrapes the metrics internally and shows them in its Grafana (fly-metrics.net)
 [metrics]
   port = 9091
   path = "/metrics"
@@ -21,7 +21,7 @@ kill_timeout = "5s"
 [http_service]
   internal_port = 8080
   force_https = true
-  # Die Räume liegen im Arbeitsspeicher: genau eine Instanz, die nicht automatisch angehalten wird
+  # Rooms live in memory: exactly one instance that is not stopped automatically
   auto_stop_machines = "off"
   auto_start_machines = true
   min_machines_running = 1
@@ -29,7 +29,7 @@ kill_timeout = "5s"
   [http_service.concurrency]
     type = "connections"
     soft_limit = 150
-    # Darüber nimmt Fly keine neuen Verbindungen mehr an
+    # Above this, Fly accepts no new connections
     hard_limit = 200
 
   [[http_service.checks]]

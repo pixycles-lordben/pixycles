@@ -1,4 +1,4 @@
-/* Eigene 8x8-Pixelschrift (src/client/font/glyphs.ts, erzeugt mit npm run font) */
+/* Custom 8x8 pixel font (src/client/font/glyphs.ts, generated with npm run font) */
 @font-face {
   font-family: "Pixycles";
   src: url("./font/pixycles.otf") format("opentype");
@@ -35,7 +35,7 @@ body {
   touch-action: manipulation;
 }
 
-/* --px = Größe eines logischen Pixels; 8 Pixel = eine Textzeile (40x25 Zeichen wie beim C64) */
+/* --px = size of a logical pixel; 8 pixels = one text row (40x25 characters as on the C64) */
 #screen {
   --px: 3px;
   position: relative;
@@ -60,8 +60,8 @@ body {
 #overlay {
   position: absolute;
   inset: 0;
-  /* Rand in Stärke und Lage wie der Spielfeldrand (--line, --line-offset aus dem Layout);
-     als Schatten, damit alle 40 Spalten Platz haben */
+  /* Border with the same thickness and position as the field border (--line, --line-offset from the layout);
+     as a shadow, so all 40 columns have room */
   box-shadow:
     inset 0 0 0 var(--line-offset, 0px) var(--bg),
     inset 0 0 0 calc(var(--line-offset, 0px) + var(--line, var(--px))) var(--fg);
@@ -72,7 +72,7 @@ body {
   padding-left: 1ch;
 }
 
-/* Scorescreen braucht alle 40 Spalten */
+/* The score screen needs all 40 columns */
 .text.wide {
   padding-left: 0;
 }
@@ -113,7 +113,7 @@ body {
   }
 }
 
-/* Knöpfe als invertierter Text, wie auf dem C64-Bildschirm */
+/* Buttons as inverted text, as on the C64 screen */
 .btn {
   font: inherit;
   line-height: 1;
@@ -164,13 +164,13 @@ body {
   outline-offset: calc(var(--px) * -1);
 }
 
-/* Im Spiel: keine Gesten des Browsers (Scrollen, Zoomen), die Touch-Steuerung braucht jeden Tipp */
+/* In game: no browser gestures (scrolling, zooming), the touch controls need every tap */
 body.playing,
 body.playing #screen {
   touch-action: none;
 }
 
-/* Hinweis während des Wiederverbindens (nur dann sichtbar) */
+/* Notice while reconnecting (only visible then) */
 #status {
   position: absolute;
   left: 0;

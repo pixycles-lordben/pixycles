@@ -1,17 +1,17 @@
 import type { RoundResult } from "./round.js";
 
 /**
- * Punkteformel. Bewusst an einer Stelle gebündelt und leicht änderbar
- * (offene Annahme laut SPEC.md, später mit dem Original abgleichen).
+ * Scoring formula. Deliberately kept in one place and easy to change
+ * (open assumption according to SPEC.md, to be compared with the original later).
  */
 export interface ScoringRules {
-  /** GAME-Punkte pro Spieler, den man in der Runde überlebt hat. */
+  /** GAME points per player one outlived in the round. */
   pointsPerOutlived: number;
-  /** TOTAL-Punkte pro Kill. */
+  /** TOTAL points per kill. */
   pointsPerKill: number;
-  /** TOTAL-Punkte pro eigenem Tod (0 = KILLED ist nur Statistik, negativ = Abzug). */
+  /** TOTAL points per own death (0 = KILLED is statistics only, negative = deduction). */
   pointsPerDeath: number;
-  /** TOTAL-Bonus pro Entkommen. */
+  /** TOTAL bonus per escape. */
   pointsPerEscape: number;
 }
 
@@ -22,19 +22,19 @@ export const DEFAULT_SCORING: ScoringRules = {
   pointsPerEscape: 3,
 };
 
-/** Eine Zeile im Scorescreen. */
+/** One row on the score screen. */
 export interface ScoreRow {
   id: string;
   name: string;
-  /** GAME: Platzierungspunkte. */
+  /** GAME: placement points. */
   game: number;
-  /** KILLS: Anzahl Kills. */
+  /** KILLS: number of kills. */
   kills: number;
-  /** KILLED: Anzahl eigener Tode. */
+  /** KILLED: number of own deaths. */
   killed: number;
-  /** ESCAPE: Anzahl Entkommen. */
+  /** ESCAPE: number of escapes. */
   escape: number;
-  /** TOTAL: Gesamtpunkte. */
+  /** TOTAL: total points. */
   total: number;
 }
 
@@ -48,9 +48,9 @@ function totalOf(row: Omit<ScoreRow, "total" | "id" | "name">, rules: ScoringRul
 }
 
 /**
- * Punkte einer einzelnen Runde.
- * GAME = Anzahl Spieler, die strikt früher gestorben sind (Überlebende und Entkommene
- * haben alle Toten überlebt). Gleichzeitig Gestorbene teilen sich die Platzierung.
+ * Points of a single round.
+ * GAME = number of players who died strictly earlier (survivors and escapees
+ * outlived all the dead). Players who died at the same time share the placement.
  */
 export function scoreRound(result: RoundResult, rules: ScoringRules = DEFAULT_SCORING): ScoreRow[] {
   const dead = result.players.filter((p) => p.deathTick !== null);
@@ -66,7 +66,7 @@ export function scoreRound(result: RoundResult, rules: ScoringRules = DEFAULT_SC
   });
 }
 
-/** Addiert die Punkte einer Runde auf den bisherigen Stand (TOTAL kumuliert über alle Runden). */
+/** Adds the points of a round to the standings so far (TOTAL accumulates over all rounds). */
 export function accumulate(standings: ScoreRow[], round: ScoreRow[]): ScoreRow[] {
   const byId = new Map(standings.map((r) => [r.id, { ...r }]));
   for (const r of round) {
@@ -85,11 +85,11 @@ export function accumulate(standings: ScoreRow[], round: ScoreRow[]): ScoreRow[]
   return [...byId.values()];
 }
 
-/** Meldungen für den Scorescreen, z. B. "EGON KILLS WHATEVER" und "EGON WINS GAME!". */
+/** Messages for the score screen, e.g. "EGON KILLS WHATEVER" and "EGON WINS GAME!". */
 export function roundMessages(result: RoundResult): string[] {
   const name = (id: string) => result.players.find((p) => p.id === id)!.name.toUpperCase();
   const messages: string[] = [];
-  // Kills in der Reihenfolge, in der die Opfer gestorben sind.
+  // Kills in the order in which the victims died.
   const victims = result.players
     .filter((p) => p.deathTick !== null)
     .sort((a, b) => a.deathTick! - b.deathTick! || a.slot - b.slot);

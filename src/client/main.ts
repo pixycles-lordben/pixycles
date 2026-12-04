@@ -9,15 +9,15 @@ import { loadKeys, loadName, saveKeys, saveName, type KeyBindings } from "./sett
 
 type Screen = "intro" | "lobby" | "game" | "score";
 
-/** Mindestzeit zwischen Rundenende und Scorescreen, damit die Explosion zu sehen ist. */
+/** Minimum time between the end of a round and the score screen, so the explosion can be seen. */
 const SCORE_DELAY_MS = 700;
-/** Spätestens dann wird der Scorescreen gezeigt, auch wenn noch Partikel fliegen. */
+/** The score screen is shown at the latest then, even if particles are still flying. */
 const SCORE_DELAY_MAX_MS = 2000;
-/** Tastendrücke direkt nach dem Wechsel zum Scorescreen zählen nicht (versehentliches Weiter). */
+/** Key presses right after switching to the score screen do not count (accidental continue). */
 const SCORE_ARM_MS = 500;
-/** Wiederverbinden: Wartezeit verdoppelt sich bis zu diesem Wert. */
+/** Reconnecting: the delay doubles up to this value. */
 const RECONNECT_MAX_DELAY_MS = 4000;
-/** Danach wird aufgegeben (der Server hält den Raum etwa so lange). */
+/** After that we give up (the server keeps the room about this long). */
 const RECONNECT_GIVE_UP_MS = 60000;
 const LOGICAL_W = 320;
 const LOGICAL_H = 200;
@@ -30,7 +30,7 @@ const store = (() => {
   }
 })();
 
-/** Sitzung für den Wiedereinstieg; pro Browser-Tab (sessionStorage), damit zwei Tabs zwei Spieler sein können. */
+/** Session for rejoining; per browser tab (sessionStorage), so two tabs can be two players. */
 interface SavedSession {
   code: string;
   id: string;
@@ -100,18 +100,18 @@ const state = {
   reconnectAttempt: 0,
 };
 
-// ---------- Darstellung ----------
+// ---------- Rendering ----------
 
 function applyScheme(): void {
   renderer.setScheme(state.scheme);
   const bg = state.scheme.background;
   const border = state.scheme.border;
-  // Text in Randfarbe; ist der Kontrast zu schwach, Schwarz oder Weiß.
+  // Text in the border color; if the contrast is too weak, black or white.
   const text = Math.abs(luminance(border) - luminance(bg)) >= 0.25 ? hexOf(border) : luminance(bg) > 0.5 ? "#000000" : "#ffffff";
   const root = document.documentElement.style;
   root.setProperty("--bg", hexOf(bg));
   root.setProperty("--fg", text);
-  // Seitenhintergrund so wählen, dass sich der 1-Pixel-Rand abhebt.
+  // Pick the page background so the 1 pixel border stands out.
   root.setProperty("--page", luminance(border) < 0.3 ? "#959595" : "#000000");
 }
 
@@ -119,14 +119,14 @@ function layout(): void {
   const w = state.field?.width ?? LOGICAL_W;
   const h = state.field?.height ?? LOGICAL_H;
   const dpr = window.devicePixelRatio || 1;
-  // Ganzzahlig in echten Gerätepixeln skalieren, damit jedes Spielfeld-Pixel gleich groß ist.
+  // Scale by an integer factor in real device pixels, so every field pixel has the same size.
   const scale = fitScale(window.innerWidth * dpr, window.innerHeight * dpr, w, h);
   screenEl.style.width = `${(w * scale) / dpr}px`;
   screenEl.style.height = `${(h * scale) / dpr}px`;
   screenEl.style.setProperty("--px", `${(scale / dpr) * (w / LOGICAL_W)}px`);
-  // Das Feld wird in Gerätepixeln gezeichnet: jede Zelle als scale x scale Block
+  // The field is drawn in device pixels: every cell as a scale x scale block
   renderer.setCellSize(scale);
-  // Rahmen der Textbildschirme genauso dünn und an derselben Stelle wie der Spielfeldrand
+  // Frame of the text screens as thin as and in the same place as the field border
   const line = lineGeometry(scale);
   screenEl.style.setProperty("--line", `${line.thickness / dpr}px`);
   screenEl.style.setProperty("--line-offset", `${line.offset / dpr}px`);
@@ -182,7 +182,7 @@ function setScreen(s: Screen): void {
   render();
 }
 
-// ---------- Netzwerk ----------
+// ---------- Network ----------
 
 function onMessage(m: ServerMessage): void {
   const now = performance.now();
@@ -212,7 +212,7 @@ function onMessage(m: ServerMessage): void {
       setScreen("game");
       break;
     case "snapshot":
-      // Wiedereinstieg mitten in der Runde
+      // Rejoin in the middle of a round
       state.field = Field.fromSnapshot(m, now);
       state.roundEnd = null;
       setScreen("game");
@@ -224,7 +224,7 @@ function onMessage(m: ServerMessage): void {
       state.roundEnd = m;
       state.roundEndAt = now;
       state.scoreDeadline = now + m.continueInMs;
-      // Ohne laufende Feldanzeige (z. B. nach Wiedereinstieg) sofort zum Scorescreen
+      // Without a running field display (e.g. after a rejoin) go straight to the score screen
       if (state.screen !== "game" || !state.field) {
         state.scoreShownAt = now;
         setScreen("score");
@@ -238,7 +238,7 @@ function onMessage(m: ServerMessage): void {
   }
 }
 
-/** Wiedereinstieg ging nicht (z. B. in der Lobby getrennt): normal mit Name und Code beitreten. */
+/** Rejoining failed (e.g. disconnected in the lobby): join normally with name and code. */
 function rejoinFailed(): void {
   const saved = session.load();
   session.clear();
@@ -273,7 +273,7 @@ function scheduleReconnect(): void {
     session.clear();
     state.reconnecting = false;
     resetToIntro();
-    return showError("Verbindung verloren");
+    return showError("Connection lost");
   }
   const delay = Math.min(RECONNECT_MAX_DELAY_MS, 250 * 2 ** state.reconnectAttempt++);
   window.setTimeout(tryReconnect, delay);
@@ -300,13 +300,13 @@ function resetToIntro(): void {
 function onClose(code: number): void {
   state.net = null;
   if (code === CLOSE_REPLACED) {
-    // Dieselbe Sitzung läuft jetzt in einem anderen Tab/Gerät weiter: hier nicht erneut verbinden.
+    // The same session now continues in another tab/device: do not reconnect here.
     session.clear();
     state.reconnecting = false;
     resetToIntro();
-    return showError("Sitzung woanders fortgesetzt");
+    return showError("Session continued elsewhere");
   }
-  // Waren wir in einem Raum, versuchen wir es wieder; der Spieler fährt so lange geradeaus.
+  // If we were in a room, try again; the player keeps driving straight meanwhile.
   if (session.load() && state.you) {
     if (!state.reconnecting) startReconnect();
     else scheduleReconnect();
@@ -318,7 +318,7 @@ function onClose(code: number): void {
   state.roundEnd = null;
   state.busy = false;
   state.screen = "intro";
-  showError("Verbindung verloren");
+  showError("Connection lost");
 }
 
 async function withNet(fn: (net: Net) => void): Promise<void> {
@@ -330,13 +330,13 @@ async function withNet(fn: (net: Net) => void): Promise<void> {
     fn(state.net);
   } catch {
     state.busy = false;
-    showError("Server nicht erreichbar");
+    showError("Server not reachable");
   }
 }
 
 const isParticipant = () => !!state.you && !!state.room?.participants.includes(state.you);
 
-// ---------- Aktionen ----------
+// ---------- Actions ----------
 
 const actions: Actions = {
   setName(v) {
@@ -350,14 +350,14 @@ const actions: Actions = {
   },
   create() {
     const name = sanitizeName(state.name);
-    if (!name) return showError("Bitte einen Namen eingeben");
+    if (!name) return showError("Please enter a name");
     void withNet((n) => n.send({ t: "create", name }));
   },
   join() {
     const name = sanitizeName(state.name);
     const code = normalizeRoomCode(state.codeInput);
-    if (!name) return showError("Bitte einen Namen eingeben");
-    if (!code) return showError("Ungültiger Raum-Code");
+    if (!name) return showError("Please enter a name");
+    if (!code) return showError("Invalid room code");
     void withNet((n) => n.send({ t: "join", code, name }));
   },
   toggleReady() {
@@ -388,7 +388,7 @@ const actions: Actions = {
   copyLink() {
     const url = `${location.origin}${location.pathname}?room=${state.room?.code ?? ""}`;
     navigator.clipboard?.writeText(url).then(
-      () => showError("Link kopiert"),
+      () => showError("Link copied"),
       () => showError(url),
     );
   },
@@ -412,7 +412,7 @@ const actions: Actions = {
   },
 };
 
-// ---------- Eingabe ----------
+// ---------- Input ----------
 
 const MODIFIERS = new Set(["Shift", "Control", "Alt", "Meta", "CapsLock", "Tab"]);
 
@@ -447,14 +447,14 @@ window.addEventListener("keydown", (e) => {
     return;
   }
 
-  // Intro / Lobby: Farbschema per Funktionstasten wie im Original
+  // Intro / lobby: color scheme via function keys as in the original
   if (e.code === "F1" || e.code === "F3") {
     e.preventDefault();
     actions.cycleColor(e.code === "F1" ? "background" : "border", e.shiftKey ? -1 : 1);
   }
 });
 
-// Touch: linke Bildschirmhälfte = links, rechte = rechts; im Scorescreen = "beliebige Taste"
+// Touch: left half of the screen = left, right half = right; on the score screen = "any key"
 window.addEventListener("pointerdown", (e) => {
   if (e.pointerType === "mouse") return;
   if (state.screen === "game") {
@@ -469,7 +469,7 @@ window.addEventListener("pointerdown", (e) => {
   }
 });
 
-// ---------- Hauptschleife ----------
+// ---------- Main loop ----------
 
 function frame(now: number): void {
   const f = state.field;
@@ -487,7 +487,7 @@ function frame(now: number): void {
   requestAnimationFrame(frame);
 }
 
-// Restzeit im Scorescreen aktualisieren
+// Update the remaining time on the score screen
 window.setInterval(() => {
   if (state.screen === "score") render();
 }, 250);
@@ -495,7 +495,7 @@ window.setInterval(() => {
 window.addEventListener("resize", layout);
 applyScheme();
 render();
-// Nach einem Neuladen des Tabs automatisch wieder in den Raum
+// After reloading the tab, go back into the room automatically
 if (session.load()) {
   state.you = session.load()!.id;
   startReconnect();

@@ -20,7 +20,7 @@ const start: Extract<ServerMessage, { t: "roundStart" }> = {
   ],
 };
 
-/** Zeichnet einen Block als Text: "#" Linie, "." Hintergrund. */
+/** Draws a block as text: "#" line, "." background. */
 function block(buf: Uint32Array, stride: number, cx: number, cy: number, k: number, on: number): string[] {
   const rows: string[] = [];
   for (let y = 0; y < k; y++) {
@@ -31,14 +31,14 @@ function block(buf: Uint32Array, stride: number, cx: number, cy: number, k: numb
   return rows;
 }
 
-describe("Liniengeometrie", () => {
-  it("Linie etwa 2/3 der Zelle, mindestens 1 Pixel", () => {
+describe("line geometry", () => {
+  it("line about 2/3 of the cell, at least 1 pixel", () => {
     expect(lineGeometry(1)).toEqual({ offset: 0, thickness: 1 });
     expect(lineGeometry(3)).toEqual({ offset: 0, thickness: 2 });
     expect(lineGeometry(6)).toEqual({ offset: 1, thickness: 4 });
   });
 
-  it("drawCell verlängert die Linie nur in verbundene Richtungen", () => {
+  it("drawCell extends the line only in linked directions", () => {
     const k = 6;
     const buf = new Uint32Array(k * k);
     drawCell(buf, k, 0, 0, k, 7, 0, 0);
@@ -49,28 +49,28 @@ describe("Liniengeometrie", () => {
     expect(block(buf, k, 0, 0, k, 7)).toEqual([".####.", "#####.", "#####.", "#####.", "#####.", "......"]);
   });
 
-  it("leere Zelle ist reiner Hintergrund", () => {
+  it("empty cell is plain background", () => {
     const buf = new Uint32Array(9).fill(5);
     drawCell(buf, 3, 0, 0, 3, 0, 0, LINK_RIGHT);
     expect([...buf]).toEqual(Array(9).fill(0));
   });
 });
 
-describe("Verbindungen im Client-Feld", () => {
-  it("verbindet entlang des gefahrenen Weges, nicht mit der Nachbarspur", () => {
+describe("links in the client field", () => {
+  it("links along the driven path, not with the neighboring trail", () => {
     const f = new Field(start, 0);
     f.applyTick(tick({ moves: [{ id: "a", x: 4, y: 3, dir: 1 }, { id: "b", x: 4, y: 4, dir: 1 }] }), 0);
     const at = (x: number, y: number) => f.links[f.grid.index(x, y)]!;
     expect(at(3, 3)).toBe(LINK_RIGHT);
     expect(at(4, 3)).toBe(LINK_LEFT);
     expect(at(4, 4)).toBe(LINK_LEFT);
-    // a biegt nach unten ab? Geht nicht (b ist dort) – a biegt nach oben ab
+    // a turns down? Not possible (b is there) – a turns up
     f.applyTick(tick({ moves: [{ id: "a", x: 4, y: 2, dir: 0 }] }), 0);
     expect(at(4, 3)).toBe(LINK_LEFT | LINK_UP);
     expect(at(4, 2)).toBe(LINK_DOWN);
   });
 
-  it("der Rand ist ein geschlossener Ring", () => {
+  it("the border is a closed ring", () => {
     const f = new Field(start, 0);
     const at = (x: number, y: number) => f.links[f.grid.index(x, y)]!;
     expect(at(0, 0)).toBe(LINK_RIGHT | LINK_DOWN);
@@ -78,10 +78,10 @@ describe("Verbindungen im Client-Feld", () => {
     expect(at(11, 7)).toBe(LINK_UP | LINK_LEFT);
   });
 
-  it("eine nach einer Explosion neu befahrene Zelle verliert ihre alten Verbindungen", () => {
+  it("a cell driven over again after an explosion loses its old links", () => {
     const f = new Field(start, 0);
     f.applyTick(tick({ moves: [{ id: "a", x: 4, y: 3, dir: 1 }] }), 0);
-    // Zelle (4,3) wird frei gesprengt, dann fährt b von unten hinein
+    // cell (4,3) is blasted free, then b drives in from below
     f.applyTick(tick({ explosions: [{ id: "a", originX: 4, originY: 3, particles: [], cleared: [4, 3] }] }), 0);
     f.applyTick(tick({ moves: [{ id: "b", x: 4, y: 4, dir: 1 }] }), 0);
     f.applyTick(tick({ moves: [{ id: "b", x: 4, y: 3, dir: 0 }] }), 0);
@@ -89,7 +89,7 @@ describe("Verbindungen im Client-Feld", () => {
     expect(f.links[f.grid.index(3, 3)]! & LINK_RIGHT).toBe(0);
   });
 
-  it("nach einem Snapshot gelten gleichfarbige Nachbarn als verbunden", () => {
+  it("after a snapshot neighbors of the same color count as linked", () => {
     const f0 = new Field(start, 0);
     f0.grid.set(4, 3, trailCell(0));
     f0.grid.set(4, 4, trailCell(1));
@@ -106,7 +106,7 @@ describe("Renderer", () => {
     const puts: number[][] = [];
     const ctx = {
       createImageData: (w: number, h: number) => ({ width: w, height: h, data: new Uint8ClampedArray(w * h * 4) }),
-      // (Bild, Ziel-x, Ziel-y, geänderter Ausschnitt x, y, w, h) – gemerkt wird der Ausschnitt
+      // (image, target x, target y, dirty rect x, y, w, h) – the dirty rect is recorded
       putImageData: (_img: unknown, _dx: number, _dy: number, ...rect: number[]) => puts.push(rect),
     };
     const canvas = { width: 0, height: 0, getContext: () => ctx } as unknown as HTMLCanvasElement;
@@ -115,7 +115,7 @@ describe("Renderer", () => {
 
   const scheme = { background: 0, border: 1, players: [7, 5, 2, 3, 4, 6] };
 
-  it("parallele Spuren bleiben getrennt, eine Spur ist durchgehend", () => {
+  it("parallel trails stay separate, a trail is continuous", () => {
     const { canvas } = fakeCanvas();
     const r = new Renderer(canvas);
     r.setScheme(scheme);
@@ -126,9 +126,9 @@ describe("Renderer", () => {
     expect(canvas.width).toBe(36);
     expect(canvas.height).toBe(24);
 
-    // Pixel als Text: Ausschnitt Spalten 9..14, Zeilen 9..14 (Zellen 3-4 / 3-4)
+    // pixels as text: section columns 9..14, rows 9..14 (cells 3-4 / 3-4)
     const buf = new Uint32Array((r as unknown as { image: ImageData }).image.data.buffer);
-    const bg = buf[19 * 36 + 19]!; // Mitte der leeren Zelle (6,6)
+    const bg = buf[19 * 36 + 19]!; // middle of the empty cell (6,6)
     const rows: string[] = [];
     for (let y = 9; y < 15; y++) {
       let s = "";
@@ -136,28 +136,28 @@ describe("Renderer", () => {
       rows.push(s);
     }
     expect(rows).toEqual([
-      "#####.", // Spur a: durchgehend über beide Zellen
+      "#####.", // trail a: continuous across both cells
       "#####.",
-      "......", // Fuge zwischen den Spuren
-      "#####.", // Spur b
+      "......", // gap between the trails
+      "#####.", // trail b
       "#####.",
       "......",
     ]);
   });
 
-  it("zeichnet beim nächsten Bild nur geänderte Zellen neu", () => {
+  it("redraws only changed cells in the next frame", () => {
     const { canvas, puts } = fakeCanvas();
     const r = new Renderer(canvas);
     r.setScheme(scheme);
     r.setCellSize(2);
     const f = new Field(start, 0);
     r.draw(f, 0, null);
-    expect(puts.at(-1)).toEqual([0, 0, 24, 16]); // erstes Bild: alles
+    expect(puts.at(-1)).toEqual([0, 0, 24, 16]); // first frame: everything
     r.draw(f, 0, null);
-    expect(puts).toHaveLength(1); // nichts geändert: nichts übertragen
+    expect(puts).toHaveLength(1); // nothing changed: nothing transferred
     f.applyTick(tick({ moves: [{ id: "a", x: 4, y: 3, dir: 1 }] }), 0);
     r.draw(f, 0, null);
-    expect(puts.at(-1)).toEqual([6, 6, 4, 2]); // Zellen (3,3) und (4,3)
+    expect(puts.at(-1)).toEqual([6, 6, 4, 2]); // cells (3,3) and (4,3)
     expect(f.grid.get(5, 3)).toBe(EMPTY);
   });
 });

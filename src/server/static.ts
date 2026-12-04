@@ -17,8 +17,8 @@ const MIME: Record<string, string> = {
 };
 
 /**
- * Liefert die gebauten Client-Dateien aus `dir` aus. Gibt false zurück, wenn nichts passte.
- * Pfade außerhalb von `dir` werden nie ausgeliefert.
+ * Serves the built client files from `dir`. Returns false if nothing matched.
+ * Paths outside of `dir` are never served.
  */
 export function serveStatic(dir: string, req: IncomingMessage, res: ServerResponse): boolean {
   if (req.method !== "GET" && req.method !== "HEAD") return false;
@@ -45,7 +45,7 @@ export function serveStatic(dir: string, req: IncomingMessage, res: ServerRespon
   res.writeHead(200, {
     "content-type": MIME[extname(file).toLowerCase()] ?? "application/octet-stream",
     "content-length": size,
-    // Vite versieht Dateien unter assets/ mit Hash im Namen
+    // Vite puts a hash into the names of files under assets/
     "cache-control": pathname.startsWith("/assets/") ? "public, max-age=31536000, immutable" : "no-cache",
   });
   if (req.method === "HEAD") res.end();

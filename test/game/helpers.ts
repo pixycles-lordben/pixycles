@@ -7,7 +7,7 @@ import type { Grid } from "../../src/game/grid.js";
 
 export { Dir };
 
-/** Kleines Testfeld 21x11 ohne Explosionspartikel, damit das Feld vorhersagbar bleibt. */
+/** Small 21x11 test field without explosion particles, so the field stays predictable. */
 export function testConfig(overrides: ConfigOverrides = {}) {
   return makeConfig({
     width: 21,
@@ -37,7 +37,7 @@ export function makeRound(
   });
 }
 
-/** Rng, die eine feste Folge von Werten zyklisch zurückgibt. */
+/** Rng that returns a fixed sequence of values in a cycle. */
 export function sequenceRng(values: number[]): Rng {
   let i = 0;
   return () => values[i++ % values.length]!;

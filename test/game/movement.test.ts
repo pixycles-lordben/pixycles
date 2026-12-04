@@ -3,25 +3,25 @@ import { step, turn } from "../../src/game/direction.js";
 import { trailCell } from "../../src/game/grid.js";
 import { Dir, makeRound, ticks } from "./helpers.js";
 
-/** Zweiter Spieler weit weg, damit die Runde nicht sofort endet. */
+/** Second player far away, so the round does not end right away. */
 const idle = { x: 2, y: 9, dir: Dir.Right };
 
-describe("Abbiegen (relativ, 90 Grad)", () => {
-  it("rechts dreht im Uhrzeigersinn", () => {
+describe("turning (relative, 90 degrees)", () => {
+  it("right turns clockwise", () => {
     expect(turn(Dir.Up, "right")).toBe(Dir.Right);
     expect(turn(Dir.Right, "right")).toBe(Dir.Down);
     expect(turn(Dir.Down, "right")).toBe(Dir.Left);
     expect(turn(Dir.Left, "right")).toBe(Dir.Up);
   });
 
-  it("links dreht gegen den Uhrzeigersinn", () => {
+  it("left turns counterclockwise", () => {
     expect(turn(Dir.Up, "left")).toBe(Dir.Left);
     expect(turn(Dir.Left, "left")).toBe(Dir.Down);
     expect(turn(Dir.Down, "left")).toBe(Dir.Right);
     expect(turn(Dir.Right, "left")).toBe(Dir.Up);
   });
 
-  it("step bewegt um genau eine Zelle (y wächst nach unten)", () => {
+  it("step moves by exactly one cell (y grows downwards)", () => {
     expect(step(5, 5, Dir.Up)).toEqual({ x: 5, y: 4 });
     expect(step(5, 5, Dir.Right)).toEqual({ x: 6, y: 5 });
     expect(step(5, 5, Dir.Down)).toEqual({ x: 5, y: 6 });
@@ -29,8 +29,8 @@ describe("Abbiegen (relativ, 90 Grad)", () => {
   });
 });
 
-describe("Bewegung", () => {
-  it("bewegt sich pro Tick 1 Zelle und zieht eine Spur", () => {
+describe("movement", () => {
+  it("moves 1 cell per tick and draws a trail", () => {
     const r = makeRound([{ x: 5, y: 5, dir: Dir.Right }, idle]);
     expect(r.grid.get(5, 5)).toBe(trailCell(0));
 
@@ -44,17 +44,17 @@ describe("Bewegung", () => {
     expect(r.grid.get(9, 5)).toBe(0);
   });
 
-  it("wendet eine Eingabe im nächsten Tick an", () => {
+  it("applies an input in the next tick", () => {
     const r = makeRound([{ x: 5, y: 5, dir: Dir.Right }, idle]);
     r.queueInput("anna", "right", 1);
-    expect(r.player("anna").dir).toBe(Dir.Right); // noch nicht sofort
+    expect(r.player("anna").dir).toBe(Dir.Right); // not immediately
     r.tick();
     const a = r.player("anna");
     expect(a.dir).toBe(Dir.Down);
     expect([a.x, a.y]).toEqual([5, 6]);
   });
 
-  it("verliert schnelle Doppeltipps nicht: zweimal rechts = Wende über zwei Ticks", () => {
+  it("does not lose fast double taps: right twice = U-turn over two ticks", () => {
     const r = makeRound([{ x: 5, y: 4, dir: Dir.Right }, idle]);
     r.queueInput("anna", "right", 1);
     r.queueInput("anna", "right", 2);
@@ -66,7 +66,7 @@ describe("Bewegung", () => {
     expect([a.x, a.y]).toEqual([4, 5]);
   });
 
-  it("verwirft doppelte und veraltete laufende Nummern", () => {
+  it("drops duplicate and outdated sequence numbers", () => {
     const r = makeRound([{ x: 5, y: 5, dir: Dir.Right }, idle]);
     expect(r.queueInput("anna", "right", 5)).toBe(true);
     expect(r.queueInput("anna", "left", 5)).toBe(false);
@@ -76,7 +76,7 @@ describe("Bewegung", () => {
     expect(r.player("anna").dir).toBe(Dir.Down);
   });
 
-  it("resetInputSequence erlaubt wieder kleine laufende Nummern", () => {
+  it("resetInputSequence allows small sequence numbers again", () => {
     const r = makeRound([{ x: 5, y: 5, dir: Dir.Right }, idle]);
     expect(r.queueInput("anna", "right", 9)).toBe(true);
     expect(r.queueInput("anna", "right", 1)).toBe(false);
@@ -84,14 +84,14 @@ describe("Bewegung", () => {
     expect(r.queueInput("anna", "right", 1)).toBe(true);
   });
 
-  it("begrenzt den Eingabepuffer", () => {
+  it("limits the input buffer", () => {
     const r = makeRound([{ x: 5, y: 5, dir: Dir.Right }, idle], { config: { inputBufferSize: 2 } });
     expect(r.queueInput("anna", "left", 1)).toBe(true);
     expect(r.queueInput("anna", "left", 2)).toBe(true);
     expect(r.queueInput("anna", "left", 3)).toBe(false);
   });
 
-  it("berücksichtigt eine feste Eingabeverzögerung", () => {
+  it("respects a fixed input delay", () => {
     const r = makeRound([{ x: 5, y: 5, dir: Dir.Right }, idle], { config: { inputDelayTicks: 2 } });
     r.queueInput("anna", "right", 1);
     ticks(r, 2);
@@ -102,7 +102,7 @@ describe("Bewegung", () => {
     expect([a.x, a.y]).toEqual([7, 6]);
   });
 
-  it("ohne Eingabe fährt ein Spieler geradeaus", () => {
+  it("without input a player drives straight", () => {
     const r = makeRound([{ x: 5, y: 3, dir: Dir.Down }, idle]);
     ticks(r, 4);
     const a = r.player("anna");

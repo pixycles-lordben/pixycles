@@ -1,10 +1,10 @@
-/** Zufallsquelle: liefert gleichverteilte Zahlen in [0, 1). Injizierbar für Tests. */
+/** Source of randomness: returns uniformly distributed numbers in [0, 1). Injectable for tests. */
 export type Rng = () => number;
 
-/** Echter Zufall für das Spiel. */
+/** Real randomness for the game. */
 export const defaultRng: Rng = Math.random;
 
-/** Deterministischer Generator (mulberry32) für Tests mit festem Seed. */
+/** Deterministic generator (mulberry32) for tests with a fixed seed. */
 export function seededRng(seed: number): Rng {
   let a = seed >>> 0;
   return () => {
@@ -16,7 +16,7 @@ export function seededRng(seed: number): Rng {
   };
 }
 
-/** Ganze Zufallszahl in [min, max] (beide inklusive). */
+/** Random integer in [min, max] (both inclusive). */
 export function randInt(rng: Rng, min: number, max: number): number {
   return min + Math.floor(rng() * (max - min + 1));
 }

@@ -7,15 +7,15 @@ import { createGameServer, type RunningServer } from "../../src/server/server.js
 import { CLOSE_RATE_LIMIT, type ServerMessage } from "../../src/shared/protocol.js";
 
 describe("TokenBucket", () => {
-  it("erlaubt die Spitze, danach nur noch die Rate", () => {
+  it("allows the burst, then only the rate", () => {
     const b = new TokenBucket(10, 3, 0);
     expect([b.take(0), b.take(0), b.take(0), b.take(0)]).toEqual([true, true, true, false]);
-    expect(b.take(50)).toBe(false); // erst ein halbes Token nachgefüllt
+    expect(b.take(50)).toBe(false); // only half a token refilled so far
     expect(b.take(100)).toBe(true);
     expect(b.take(100)).toBe(false);
   });
 
-  it("füllt nie über die Spitze hinaus auf", () => {
+  it("never refills beyond the burst", () => {
     const b = new TokenBucket(10, 2, 0);
     expect(b.isFull(60_000)).toBe(true);
     expect([b.take(60_000), b.take(60_000), b.take(60_000)]).toEqual([true, true, false]);
@@ -23,7 +23,7 @@ describe("TokenBucket", () => {
 });
 
 describe("IpLimits", () => {
-  it("begrenzt gleichzeitige Verbindungen pro IP", () => {
+  it("limits concurrent connections per IP", () => {
     const l = new IpLimits({ maxConnectionsPerIp: 2, roomCreatesPerMinute: 6 });
     expect([l.connect("a"), l.connect("a"), l.connect("a")]).toEqual([true, true, false]);
     expect(l.connect("b")).toBe(true);
@@ -31,21 +31,21 @@ describe("IpLimits", () => {
     expect(l.connect("a")).toBe(true);
   });
 
-  it("begrenzt neue Räume pro IP und Minute", () => {
+  it("limits new rooms per IP and minute", () => {
     const l = new IpLimits({ maxConnectionsPerIp: 10, roomCreatesPerMinute: 2 });
     expect([l.allowCreate("a", 0), l.allowCreate("a", 0), l.allowCreate("a", 0)]).toEqual([true, true, false]);
     expect(l.allowCreate("b", 0)).toBe(true);
-    expect(l.allowCreate("a", 30_000)).toBe(true); // 2 pro Minute = eins alle 30 s
+    expect(l.allowCreate("a", 30_000)).toBe(true); // 2 per minute = one every 30 s
   });
 
-  it("vergisst IPs ohne Verbindung und mit vollem Kontingent", () => {
+  it("forgets IPs without connections and with a full quota", () => {
     const l = new IpLimits({ maxConnectionsPerIp: 10, roomCreatesPerMinute: 2 });
     l.connect("a");
     l.allowCreate("a", 0);
     l.allowCreate("b", 0);
     l.disconnect("a");
     l.prune(10_000);
-    expect(l.trackedIps).toBe(2); // beide Kontingente noch nicht wieder voll
+    expect(l.trackedIps).toBe(2); // both quotas not yet full again
     l.prune(60_000);
     expect(l.trackedIps).toBe(0);
   });
@@ -55,23 +55,23 @@ describe("clientIp", () => {
   const req = (headers: Record<string, string>, remote = "10.0.0.1") =>
     ({ headers, socket: { remoteAddress: remote } }) as unknown as IncomingMessage;
 
-  it("nimmt ohne konfigurierten Header die Socket-Adresse, auch wenn ein Header mitkommt", () => {
+  it("uses the socket address without a configured header, even if a header is sent", () => {
     expect(clientIp(req({ "fly-client-ip": "1.2.3.4" }), "")).toBe("10.0.0.1");
   });
 
-  it("nimmt den konfigurierten Header (erster Eintrag), sonst die Socket-Adresse", () => {
+  it("uses the configured header (first entry), otherwise the socket address", () => {
     expect(clientIp(req({ "fly-client-ip": "1.2.3.4" }), "Fly-Client-IP")).toBe("1.2.3.4");
     expect(clientIp(req({ "x-forwarded-for": "5.6.7.8, 9.9.9.9" }), "x-forwarded-for")).toBe("5.6.7.8");
     expect(clientIp(req({}), "fly-client-ip")).toBe("10.0.0.1");
   });
 
-  it("PIXYCLES_CLIENT_IP_HEADER setzt den Header", () => {
+  it("PIXYCLES_CLIENT_IP_HEADER sets the header", () => {
     expect(loadConfig({ PIXYCLES_CLIENT_IP_HEADER: "fly-client-ip" }).server.clientIpHeader).toBe("fly-client-ip");
     expect(loadConfig({}).server.clientIpHeader).toBe("");
   });
 });
 
-describe("Limits im WebSocket-Server", () => {
+describe("limits in the WebSocket server", () => {
   let server: RunningServer | undefined;
   const sockets: WebSocket[] = [];
 
@@ -104,7 +104,7 @@ describe("Limits im WebSocket-Server", () => {
     expect(cond()).toBe(true);
   };
 
-  it("trennt Verbindungen über dem Limit pro IP", async () => {
+  it("drops connections above the limit per IP", async () => {
     const port = await start({ maxConnectionsPerIp: 2 });
     const a = connect(port);
     const b = connect(port);
@@ -112,17 +112,17 @@ describe("Limits im WebSocket-Server", () => {
     const c = connect(port);
     expect(await c.closed).toBe(CLOSE_RATE_LIMIT);
 
-    // Nach dem Schließen einer Verbindung ist wieder Platz
+    // After closing a connection there is room again
     a.ws.close();
     await a.closed;
-    await new Promise((r) => setTimeout(r, 50)); // Server verarbeitet das Schließen
+    await new Promise((r) => setTimeout(r, 50)); // server processes the close
     const d = connect(port);
     await d.opened;
     await new Promise((r) => setTimeout(r, 50));
     expect(d.ws.readyState).toBe(WebSocket.OPEN);
   });
 
-  it("trennt eine Verbindung, die Nachrichten flutet", async () => {
+  it("drops a connection that floods messages", async () => {
     const port = await start({ messagesPerSecond: 5, messageBurst: 10 });
     const a = connect(port);
     await a.opened;
@@ -130,7 +130,7 @@ describe("Limits im WebSocket-Server", () => {
     expect(await a.closed).toBe(CLOSE_RATE_LIMIT);
   });
 
-  it("lässt normale Nachrichtenmengen durch", async () => {
+  it("lets normal message volumes through", async () => {
     const port = await start({ messagesPerSecond: 5, messageBurst: 10 });
     const a = connect(port);
     await a.opened;
@@ -139,7 +139,7 @@ describe("Limits im WebSocket-Server", () => {
     expect(a.ws.readyState).toBe(WebSocket.OPEN);
   });
 
-  it("begrenzt neue Räume pro IP", async () => {
+  it("limits new rooms per IP", async () => {
     const port = await start({ roomCreatesPerMinute: 2 });
     const a = connect(port);
     await a.opened;
@@ -147,7 +147,7 @@ describe("Limits im WebSocket-Server", () => {
     await waitUntil(() => a.msgs.some((m) => m.t === "error"));
     expect(a.msgs.filter((m) => m.t === "welcome")).toHaveLength(2);
     expect(a.msgs.find((m) => m.t === "error")).toMatchObject({ code: "rate_limited" });
-    // Der abgelehnte Versuch lässt den Spieler in seinem Raum; der erste Raum wurde beim zweiten verlassen und gelöscht
+    // The rejected attempt leaves the player in their room; the first room was left and deleted on the second
     await waitUntil(() => server!.manager.roomCount === 1);
   });
 });

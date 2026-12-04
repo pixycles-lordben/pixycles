@@ -10,7 +10,7 @@ export class FakeConn implements Connection {
   msgs: ServerMessage[] = [];
   close?: () => void;
   send(msg: ServerMessage) {
-    // wie über das Netz: Kopie, damit spätere Änderungen am Server-Zustand nicht durchschlagen
+    // as over the network: a copy, so later changes to the server state do not leak through
     this.msgs.push(JSON.parse(JSON.stringify(msg)));
   }
   all<T extends ServerMessage["t"]>(t: T): Of<T>[] {
@@ -35,14 +35,14 @@ export function setup(file: ConfigFile = {}) {
 
   const send = (conn: Connection, msg: object) => manager.handleMessage(conn, JSON.stringify(msg));
 
-  /** Lässt die Zeit in Tick-Schritten laufen, bis `pred` erfüllt ist. */
+  /** Advances time in tick steps until `pred` holds. */
   const runUntil = (pred: () => boolean, maxSteps = 10_000) => {
     for (let i = 0; i < maxSteps; i++) {
       if (pred()) return;
       clock.t += stepMs;
       manager.update(clock.t);
     }
-    throw new Error("Bedingung nie erfüllt");
+    throw new Error("condition never met");
   };
   const advance = (ms: number) => {
     const end = clock.t + ms;
@@ -52,7 +52,7 @@ export function setup(file: ConfigFile = {}) {
     }
   };
 
-  /** Erstellt einen Raum mit n Spielern; alle bereit. */
+  /** Creates a room with n players; all ready. */
   const roomWith = (names: string[], { ready = true } = {}) => {
     const conns = names.map(() => new FakeConn());
     send(conns[0]!, { t: "create", name: names[0] });

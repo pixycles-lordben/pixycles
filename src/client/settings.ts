@@ -1,6 +1,6 @@
-/** Tastenbelegung und Name, im Browser gespeichert. */
+/** Key bindings and name, stored in the browser. */
 export interface KeyBindings {
-  /** KeyboardEvent.code, z. B. "ArrowLeft" oder "KeyA". */
+  /** KeyboardEvent.code, e.g. "ArrowLeft" or "KeyA". */
   left: string;
   right: string;
 }
@@ -18,7 +18,7 @@ export function loadKeys(storage: Store): KeyBindings {
     if (o && typeof o.left === "string" && typeof o.right === "string" && o.left && o.right && o.left !== o.right)
       return { left: o.left, right: o.right };
   } catch {
-    // ungültig gespeichert: Standard
+    // stored value invalid: default
   }
   return { ...DEFAULT_KEYS };
 }
@@ -27,7 +27,7 @@ export function saveKeys(storage: Store, keys: KeyBindings): void {
   try {
     storage?.setItem(KEYS_KEY, JSON.stringify(keys));
   } catch {
-    /* ignorieren */
+    /* ignore */
   }
 }
 
@@ -43,11 +43,11 @@ export function saveName(storage: Store, name: string): void {
   try {
     storage?.setItem(NAME_KEY, name);
   } catch {
-    /* ignorieren */
+    /* ignore */
   }
 }
 
-/** Kurzer Anzeigename einer Taste für den 40-Spalten-Bildschirm. */
+/** Short display name of a key for the 40 column screen. */
 export function keyLabel(code: string): string {
   const arrows: Record<string, string> = { ArrowLeft: "LEFT", ArrowRight: "RIGHT", ArrowUp: "UP", ArrowDown: "DOWN" };
   if (arrows[code]) return arrows[code];

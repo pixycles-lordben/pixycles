@@ -12,20 +12,20 @@ function memoryStorage() {
   };
 }
 
-describe("Farbschema", () => {
-  it("Standard: graues Feld, schwarzer Rand", () => {
+describe("color scheme", () => {
+  it("default: grey field, black border", () => {
     expect(loadScheme(memoryStorage())).toEqual(DEFAULT_SCHEME);
     expect(DEFAULT_SCHEME.background).toBe(12);
     expect(DEFAULT_SCHEME.border).toBe(0);
   });
 
-  it("wird gespeichert und wieder geladen", () => {
+  it("is saved and loaded again", () => {
     const s = memoryStorage();
     saveScheme(s, { background: 6, border: 1, players: [2, 3, 4, 5, 7, 8] });
     expect(loadScheme(s)).toEqual({ background: 6, border: 1, players: [2, 3, 4, 5, 7, 8] });
   });
 
-  it("ungültige gespeicherte Werte fallen auf den Standard zurück", () => {
+  it("invalid stored values fall back to the default", () => {
     const s = memoryStorage();
     s.setItem("pixycles.colors", JSON.stringify({ background: 99, border: "x", players: [1, -1] }));
     expect(loadScheme(s)).toEqual({ ...DEFAULT_SCHEME, players: [1, ...DEFAULT_SCHEME.players.slice(1)] });
@@ -34,33 +34,33 @@ describe("Farbschema", () => {
     expect(loadScheme(undefined)).toEqual(DEFAULT_SCHEME);
   });
 
-  it("Farben durchschalten läuft rundherum", () => {
+  it("cycling colors wraps around", () => {
     expect(cycle(15, 1)).toBe(0);
     expect(cycle(0, -1)).toBe(15);
   });
 
-  it("Pixelwert im ImageData-Format (ABGR)", () => {
+  it("pixel value in ImageData format (ABGR)", () => {
     expect(pixelOf(1)).toBe(0xffffffff);
     expect(pixelOf(0)).toBe(0xff000000);
     expect(pixelOf(2)).toBe(0xff2b3768); // #68372b
   });
 });
 
-describe("Tastenbelegung", () => {
-  it("Standard sind die Pfeiltasten; eigene Belegung wird gespeichert", () => {
+describe("key bindings", () => {
+  it("default is the arrow keys; custom bindings are saved", () => {
     const s = memoryStorage();
     expect(loadKeys(s)).toEqual(DEFAULT_KEYS);
     saveKeys(s, { left: "KeyA", right: "KeyD" });
     expect(loadKeys(s)).toEqual({ left: "KeyA", right: "KeyD" });
   });
 
-  it("gleiche Taste für beide Richtungen wird verworfen", () => {
+  it("the same key for both directions is rejected", () => {
     const s = memoryStorage();
     s.setItem("pixycles.keys", JSON.stringify({ left: "KeyA", right: "KeyA" }));
     expect(loadKeys(s)).toEqual(DEFAULT_KEYS);
   });
 
-  it("kurze Anzeigenamen", () => {
+  it("short display names", () => {
     expect(keyLabel("ArrowLeft")).toBe("LEFT");
     expect(keyLabel("KeyZ")).toBe("Z");
     expect(keyLabel("Digit4")).toBe("4");
@@ -68,8 +68,8 @@ describe("Tastenbelegung", () => {
   });
 });
 
-describe("Skalierung", () => {
-  it("ganzzahlig, so groß wie möglich, mindestens 1", () => {
+describe("scaling", () => {
+  it("integer, as large as possible, at least 1", () => {
     expect(fitScale(1920, 1080, 320, 200)).toBe(5);
     expect(fitScale(1280, 720, 320, 200)).toBe(3);
     expect(fitScale(200, 100, 320, 200)).toBe(1);

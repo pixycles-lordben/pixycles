@@ -4,38 +4,38 @@ import { MAX_PLAYERS } from "../game/grid.js";
 
 export interface ServerConfig {
   port: number;
-  /** Wartezeit zwischen Anzeige der Startpositionen und dem ersten Tick. */
+  /** Delay between showing the start positions and the first tick. */
   roundStartDelayMs: number;
-  /** Nach dieser Zeit geht es vom Scorescreen weiter, auch wenn nicht alle bereit sind. */
+  /** After this time the score screen moves on, even if not everybody is ready. */
   scoreTimeoutMs: number;
   maxPlayersPerRoom: number;
   maxRooms: number;
-  /** Intervall für WebSocket-Pings; Verbindungen ohne Antwort werden getrennt. */
+  /** Interval for WebSocket pings; connections without a reply are dropped. */
   heartbeatMs: number;
   /**
-   * So lange bleibt ein Raum erhalten, in dem gerade kein Mensch verbunden ist
-   * (damit Spieler nach einem Verbindungsabbruch zurückkommen können).
+   * How long a room is kept while no human is connected
+   * (so players can come back after a dropped connection).
    */
   reconnectGraceMs: number;
-  /** Höchstens so viele gleichzeitige WebSocket-Verbindungen pro IP-Adresse. */
+  /** At most this many concurrent WebSocket connections per IP address. */
   maxConnectionsPerIp: number;
-  /** Nachrichten pro Sekunde und Verbindung im Mittel; wer mehr schickt, wird getrennt. */
+  /** Average messages per second and connection; whoever sends more is disconnected. */
   messagesPerSecond: number;
-  /** Erlaubte kurze Spitze an Nachrichten pro Verbindung. */
+  /** Allowed short burst of messages per connection. */
   messageBurst: number;
-  /** Neue Räume pro IP-Adresse und Minute. */
+  /** New rooms per IP address and minute. */
   roomCreatesPerMinute: number;
   /**
-   * Header mit der echten Client-IP hinter einem Proxy (bei Fly.io "fly-client-ip").
-   * Leer = Adresse der TCP-Verbindung. Nur setzen, wenn ein Proxy den Header garantiert setzt.
+   * Header with the real client IP behind a proxy (on Fly.io "fly-client-ip").
+   * Empty = address of the TCP connection. Only set it if a proxy is guaranteed to set the header.
    */
   clientIpHeader: string;
   /**
-   * Port für die Statistik (`/metrics`, Prometheus-Format) – getrennt vom Spielport, damit sie
-   * nicht öffentlich erreichbar ist. null = aus, 0 = beliebiger freier Port (Tests).
+   * Port for the metrics (`/metrics`, Prometheus format) – separate from the game port, so they
+   * are not publicly reachable. null = off, 0 = any free port (tests).
    */
   metricsPort: number | null;
-  /** Verzeichnis mit dem gebauten Client (vite build); leer = keine statischen Dateien. */
+  /** Directory with the built client (vite build); empty = no static files. */
   staticDir: string;
 }
 
@@ -69,13 +69,13 @@ export interface ConfigFile {
 export function makeFullConfig(file: ConfigFile = {}): FullConfig {
   const server = { ...DEFAULT_SERVER_CONFIG, ...file.server };
   if (server.maxPlayersPerRoom < 2 || server.maxPlayersPerRoom > MAX_PLAYERS)
-    throw new Error(`Ungültige Config: server.maxPlayersPerRoom muss zwischen 2 und ${MAX_PLAYERS} liegen`);
+    throw new Error(`Invalid config: server.maxPlayersPerRoom must be between 2 and ${MAX_PLAYERS}`);
   return { game: makeConfig(file.game), server };
 }
 
 /**
- * Lädt die Config: optional eine JSON-Datei (Pfad aus PIXYCLES_CONFIG),
- * danach überschreiben die Umgebungsvariablen PORT, PIXYCLES_CLIENT_IP_HEADER und PIXYCLES_METRICS_PORT die Datei.
+ * Loads the config: optionally a JSON file (path from PIXYCLES_CONFIG),
+ * then the environment variables PORT, PIXYCLES_CLIENT_IP_HEADER and PIXYCLES_METRICS_PORT override the file.
  */
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): FullConfig {
   let file: ConfigFile = {};

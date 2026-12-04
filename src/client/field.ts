@@ -7,27 +7,27 @@ type TickMsg = Extract<ServerMessage, { t: "tick" }>;
 type SnapshotMsg = Extract<ServerMessage, { t: "snapshot" }>;
 
 /**
- * Partikelgeschwindigkeit in Zellen pro Millisekunde (deutlich schneller als die Spieler).
- * Nach Spieltest langsamer als anfangs (0,15), damit das Auseinanderfliegen sichtbar ist:
- * die weitesten Partikel (24 Zellen) fliegen 0,6 s.
+ * Particle speed in cells per millisecond (clearly faster than the players).
+ * After play testing slower than at first (0.15), so the particles can be seen flying apart:
+ * the farthest particles (24 cells) fly for 0.6 s.
  */
 export const PARTICLE_SPEED = 0.04;
 
 /**
- * Wie viele Zellen ein Partikel nach `elapsed` ms zurückgelegt hat. Die kleine Toleranz gleicht
- * Rundungsfehler aus (2 / 0.105 * 0.105 ergibt 1.999…), damit Partikel und verzögertes Löschen
- * dieselbe Zelle zum selben Zeitpunkt erreichen.
+ * How many cells a particle has covered after `elapsed` ms. The small tolerance compensates for
+ * rounding errors (2 / 0.105 * 0.105 gives 1.999…), so particle and delayed clearing
+ * reach the same cell at the same time.
  */
 function particleSteps(elapsed: number): number {
   return Math.floor(elapsed * PARTICLE_SPEED + 1e-9);
 }
 
-/** Verbindungen einer Zelle zu ihren Nachbarn (Bitmaske), damit Linien dünner als eine Zelle gezeichnet werden können. */
+/** Links of a cell to its neighbors (bitmask), so lines can be drawn thinner than a cell. */
 export const LINK_UP = 1;
 export const LINK_RIGHT = 2;
 export const LINK_DOWN = 4;
 export const LINK_LEFT = 8;
-/** Bit, Gegenbit und Versatz je Richtung. */
+/** Bit, opposite bit and offset per direction. */
 export const LINK_DIRS = [
   { bit: LINK_UP, opposite: LINK_DOWN, dx: 0, dy: -1 },
   { bit: LINK_RIGHT, opposite: LINK_LEFT, dx: 1, dy: 0 },
@@ -51,21 +51,21 @@ export interface PlayerView {
 }
 
 /**
- * Was der Client vom Spielfeld weiß. Wird aus `roundStart` aufgebaut und mit jedem `tick`
- * fortgeschrieben. Der Server bleibt maßgeblich: gelöschte Zellen sind sofort aus `grid`
- * entfernt, werden aber noch so lange gezeichnet, bis ein Partikel sie erreicht hat.
+ * What the client knows about the field. Built from `roundStart` and updated with every `tick`.
+ * The server stays authoritative: deleted cells are removed from `grid` right away
+ * but are still drawn until a particle has reached them.
  */
 export class Field {
   readonly grid: Grid;
   readonly players: Map<string, PlayerView>;
   readonly startsAt: number;
-  /** Zellindex -> {alter Zellwert, Zeitpunkt, ab dem die Zelle leer gezeichnet wird}. */
+  /** Cell index -> {old cell value, time from which the cell is drawn empty}. */
   readonly pendingClears = new Map<number, { value: number; at: number }>();
   particles: ActiveParticle[] = [];
   lastTick = 0;
   /**
-   * Je Zelle die Richtungen, in denen sie mit dem Nachbarn verbunden ist: entlang des gefahrenen
-   * Weges und rund um den Rand. Nebeneinander verlaufende Spuren sind so nicht verbunden.
+   * Per cell the directions in which it is linked to its neighbor: along the driven
+   * path and around the border. Trails running side by side are therefore not linked.
    */
   readonly links: Uint8Array;
 
@@ -80,13 +80,13 @@ export class Field {
     this.linkEqualNeighbors((v) => v === BORDER);
   }
 
-  /** Wiedereinstieg mitten in der Runde: kompletter Zustand vom Server. */
+  /** Rejoin in the middle of a round: complete state from the server. */
   static fromSnapshot(msg: SnapshotMsg, now: number): Field {
     const f = new Field({ ...msg, t: "roundStart" }, now);
     const cells = decodeCells(msg.cells);
-    if (cells.length !== f.grid.cells.length) throw new Error("Snapshot passt nicht zur Feldgröße");
+    if (cells.length !== f.grid.cells.length) throw new Error("Snapshot does not match the field size");
     f.grid.cells.set(cells);
-    // Der gefahrene Weg ist nicht bekannt: gleichfarbige Nachbarn gelten als verbunden.
+    // The driven path is unknown: neighbors of the same color count as linked.
     f.links.fill(0);
     f.linkEqualNeighbors((v) => v !== EMPTY);
     for (const p of msg.players) f.players.get(p.id)!.alive = p.alive;
@@ -105,7 +105,7 @@ export class Field {
   applyTick(msg: TickMsg, now: number): void {
     this.lastTick = msg.tick;
 
-    // Reihenfolge wie auf dem Server: erst bewegen, dann explodieren.
+    // Same order as on the server: move first, then explode.
     for (const m of msg.moves) {
       const p = this.players.get(m.id);
       if (!p) continue;
@@ -113,11 +113,11 @@ export class Field {
       const fromY = p.y;
       p.x = m.x;
       p.y = m.y;
-      if (!this.grid.inBounds(m.x, m.y)) continue; // entkommen
+      if (!this.grid.inBounds(m.x, m.y)) continue; // escaped
       this.grid.set(m.x, m.y, trailCell(p.slot));
       const index = this.grid.index(m.x, m.y);
       this.pendingClears.delete(index);
-      this.unlink(index); // Zelle war evtl. schon einmal belegt (vor einer Explosion)
+      this.unlink(index); // cell may have been occupied before (before an explosion)
       if (this.grid.inBounds(fromX, fromY) && Math.abs(m.x - fromX) + Math.abs(m.y - fromY) === 1)
         this.link(this.grid.index(fromX, fromY), index);
     }
@@ -132,7 +132,7 @@ export class Field {
 
     for (const ex of msg.explosions) {
       const slot = this.players.get(ex.id)?.slot ?? 0;
-      // Wann erreicht welches Partikel welche Zelle?
+      // When does which particle reach which cell?
       const reach = new Map<number, number>();
       for (const part of ex.particles) {
         const path = particlePath(ex.originX, ex.originY, part.angle, part.range, this.width, this.height);
@@ -157,7 +157,7 @@ export class Field {
     }
   }
 
-  /** Verbindet zwei benachbarte Zellen. */
+  /** Links two adjacent cells. */
   private link(a: number, b: number): void {
     const w = this.width;
     for (const d of LINK_DIRS) {
@@ -168,7 +168,7 @@ export class Field {
     }
   }
 
-  /** Löst alle Verbindungen einer Zelle (auch die Gegenrichtung beim Nachbarn). */
+  /** Removes all links of a cell (including the opposite direction at the neighbor). */
   private unlink(index: number): void {
     const x = index % this.width;
     const y = Math.floor(index / this.width);
@@ -179,7 +179,7 @@ export class Field {
     this.links[index] = 0;
   }
 
-  /** Verbindet benachbarte Zellen mit gleichem Wert, für die `which` gilt. */
+  /** Links adjacent cells with the same value for which `which` holds. */
   private linkEqualNeighbors(which: (value: number) => boolean): void {
     const { width, height, cells } = this.grid;
     for (let y = 0; y < height; y++) {
@@ -192,14 +192,14 @@ export class Field {
     }
   }
 
-  /** Zellwert, wie er zum Zeitpunkt `now` gezeichnet werden soll. */
+  /** Cell value as it is to be drawn at time `now`. */
   visibleCell(index: number, now: number): number {
     const pending = this.pendingClears.get(index);
     if (pending && pending.at > now) return pending.value;
     return this.grid.cells[index]!;
   }
 
-  /** Aktuelle Position eines Partikels oder null, wenn es verschwunden ist. */
+  /** Current position of a particle, or null if it has vanished. */
   particlePosition(p: ActiveParticle, now: number): { x: number; y: number } | null {
     const step = particleSteps(now - p.start);
     if (step < 0 || p.path.length === 0) return null;
@@ -207,13 +207,13 @@ export class Field {
     return p.path[step]!;
   }
 
-  /** Abgelaufene Effekte aufräumen. */
+  /** Clean up expired effects. */
   prune(now: number): void {
     this.particles = this.particles.filter((p) => particleSteps(now - p.start) < p.path.length);
     for (const [k, v] of this.pendingClears) if (v.at <= now) this.pendingClears.delete(k);
   }
 
-  /** true, solange noch Explosionen animiert werden. */
+  /** true as long as explosions are still being animated. */
   hasEffects(): boolean {
     return this.particles.length > 0 || this.pendingClears.size > 0;
   }

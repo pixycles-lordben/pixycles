@@ -5,14 +5,14 @@ import { Metrics } from "../../src/server/metrics.js";
 import { createGameServer, type RunningServer } from "../../src/server/server.js";
 import { FakeConn, setup } from "./helpers.js";
 
-/** Liest einen Wert aus dem Prometheus-Text, z. B. `pixycles_rooms` oder `pixycles_rounds_total{players="2",humans="2"}`. */
+/** Reads a value from the Prometheus text, e.g. `pixycles_rooms` or `pixycles_rounds_total{players="2",humans="2"}`. */
 function value(text: string, series: string): number | undefined {
   const line = text.split("\n").find((l) => l.startsWith(series + " "));
   return line === undefined ? undefined : Number(line.slice(series.length + 1));
 }
 
 describe("Metrics", () => {
-  it("rendert gültiges Prometheus-Textformat", () => {
+  it("renders valid Prometheus text format", () => {
     const m = new Metrics();
     m.roomsCreated = 2;
     m.roundFinished(3, 1);
@@ -31,12 +31,12 @@ describe("Metrics", () => {
     expect(value(text, 'pixycles_rate_limited_total{kind="message"}')).toBe(4);
     expect(value(text, 'pixycles_rate_limited_total{kind="create"}')).toBe(0);
     expect(m.roundsTotal).toBe(3);
-    // Jede Zeile ist Kommentar oder "name{labels} zahl"
+    // Every line is a comment or "name{labels} number"
     for (const line of text.trim().split("\n"))
       expect(line).toMatch(/^(# (HELP|TYPE) .+|pixycles_[a-z_]+(\{[^}]*\})? \d+)$/);
   });
 
-  it("enthält keine Namen", () => {
+  it("contains no names", () => {
     const { manager, send, roomWith } = setup();
     roomWith(["Geheim"]);
     send(new FakeConn(), { t: "create", name: "Auch" });
@@ -45,8 +45,8 @@ describe("Metrics", () => {
   });
 });
 
-describe("Zählung im RoomManager", () => {
-  it("zählt Räume, Beitritte, Spieler online und laufende Räume", () => {
+describe("counting in the RoomManager", () => {
+  it("counts rooms, joins, players online and playing rooms", () => {
     const { manager, send, roomWith } = setup();
     const { conns, code } = roomWith(["Anna", "Bob"], { ready: false });
     send(conns[0]!, { t: "addBot" });
@@ -60,14 +60,14 @@ describe("Zählung im RoomManager", () => {
     send(conns[0]!, { t: "start" });
     expect(manager.liveStats().roomsPlaying).toBe(1);
 
-    // Ein Wiedereinstieg ist kein neuer Beitritt
+    // A rejoin is not a new join
     const w = conns[1]!.last("welcome")!;
     send(conns[1]!, { t: "leave" });
     send(new FakeConn(), { t: "rejoin", code, id: w.you, token: w.token });
     expect(manager.metrics.joins).toBe(3);
   });
 
-  it("zählt beendete Runden mit Spielern und Menschen", () => {
+  it("counts finished rounds with players and humans", () => {
     const { manager, send, roomWith, runUntil } = setup();
     const { conns, room } = roomWith(["Anna"]);
     send(conns[0]!, { t: "addBot" });
@@ -76,7 +76,7 @@ describe("Zählung im RoomManager", () => {
     expect([...manager.metrics.rounds]).toEqual([["2/1", 1]]);
   });
 
-  it("zählt abgelehnte Räume", () => {
+  it("counts rejected rooms", () => {
     const { manager, send } = setup();
     const conn = new FakeConn();
     const limited = Object.assign(conn, { canCreateRoom: () => false });
@@ -86,21 +86,21 @@ describe("Zählung im RoomManager", () => {
   });
 });
 
-describe("Statistik-Endpunkt", () => {
+describe("metrics endpoint", () => {
   let server: RunningServer | undefined;
   afterEach(async () => {
     await server?.close();
     server = undefined;
   });
 
-  it("ist standardmäßig aus", async () => {
+  it("is off by default", async () => {
     server = await createGameServer(makeFullConfig({ server: { staticDir: "" } }), 0);
     expect(server.metricsPort).toBeNull();
     const res = await fetch(`http://127.0.0.1:${server.port}/metrics`);
     expect(res.status).toBe(404);
   });
 
-  it("liefert die Werte auf eigenem Port, nicht auf dem Spielport", async () => {
+  it("serves the values on a separate port, not on the game port", async () => {
     server = await createGameServer(makeFullConfig({ server: { staticDir: "", metricsPort: 0 } }), 0);
     const ws = new WebSocket(`ws://127.0.0.1:${server.port}/ws`);
     await new Promise((r) => ws.once("open", r));
@@ -118,7 +118,7 @@ describe("Statistik-Endpunkt", () => {
     ws.terminate();
   });
 
-  it("PIXYCLES_METRICS_PORT schaltet sie ein", () => {
+  it("PIXYCLES_METRICS_PORT enables them", () => {
     expect(loadConfig({ PIXYCLES_METRICS_PORT: "9091" }).server.metricsPort).toBe(9091);
     expect(loadConfig({}).server.metricsPort).toBeNull();
   });

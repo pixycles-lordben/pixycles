@@ -4,9 +4,9 @@ import { C64_PALETTE, hexOf, PLAYER_COLOR_COUNT, type ColorScheme } from "./pale
 import { keyLabel, type KeyBindings } from "./settings.js";
 import { VERSION_LABEL } from "./version.js";
 
-/** Zeilen eines Textbildschirms (40x25 wie beim C64). */
+/** Rows of a text screen (40x25 as on the C64). */
 const SCREEN_ROWS = 25;
-/** Nutzbare Spalten zwischen linkem und rechtem Rand (40 minus je 1 Zeichen Abstand). */
+/** Usable columns between the left and right border (40 minus 1 character of spacing on each side). */
 const TEXT_COLUMNS = 38;
 
 export type RoomMsg = Extract<ServerMessage, { t: "room" }>;
@@ -20,12 +20,12 @@ export interface ViewState {
   you: string | null;
   room: RoomMsg | null;
   roundEnd: RoundEndMsg | null;
-  /** Restzeit des Scorescreens in Sekunden. */
+  /** Remaining time of the score screen in seconds. */
   scoreSecondsLeft: number;
   scheme: ColorScheme;
   keys: KeyBindings;
   rebinding: "left" | "right" | null;
-  /** Startbildschirm: Farben und Tasten aufgeklappt? */
+  /** Start screen: colors and keys expanded? */
   settingsOpen: boolean;
   error: string;
   busy: boolean;
@@ -82,7 +82,7 @@ function swatch(index: number, title: string, onCycle: (delta: number) => void) 
   });
 }
 
-/** Farbschema und Tastenbelegung (Intro und Lobby). */
+/** Color scheme and key bindings (intro and lobby). */
 function settings(v: ViewState, a: Actions): Node[] {
   const players: (Node | string)[] = [];
   for (let i = 0; i < PLAYER_COLOR_COUNT; i++) {
@@ -110,7 +110,7 @@ function errorRow(v: ViewState): Node {
 }
 
 export function introScreen(v: ViewState, a: Actions): HTMLElement {
-  // Enter: mit vollständigem Code beitreten, sonst neuen Raum erstellen
+  // Enter: join with a complete code, otherwise create a new room
   const submit = (e: KeyboardEvent) => {
     if (e.key !== "Enter") return;
     if (v.codeInput.trim().length === ROOM_CODE_LENGTH) a.join();
@@ -156,14 +156,14 @@ export function introScreen(v: ViewState, a: Actions): HTMLElement {
     ...(v.settingsOpen ? settings(v, a) : []),
     errorRow(v),
   ];
-  // Hinweis auf das Original und Version stehen immer in den letzten beiden Zeilen
-  // Letzte Zeile: links der Autor, rechts die Version (38 nutzbare Spalten zwischen den Rändern)
+  // Credit to the original and version are always in the last two rows
+  // Last row: author on the left, version on the right (38 usable columns between the borders)
   const credit = "CREATED BY LORDBEN";
   const footer = [
     center("HOMAGE TO UT2 BY OLIVER STILLER", "dim"),
     row(h("span", { class: "dim" }, pad(credit, TEXT_COLUMNS - VERSION_LABEL.length) + VERSION_LABEL)),
   ];
-  // Der Titel ist doppelt hoch (2 Zeilen); unten bleibt eine Zeile Abstand zum Rahmen
+  // The title is double height (2 rows); one row of space to the frame remains at the bottom
   while (rows.length + 1 < SCREEN_ROWS - 1 - footer.length) rows.push(blank());
   return h("div", { class: "text" }, ...rows, ...footer);
 }
@@ -224,7 +224,7 @@ export function lobbyScreen(v: ViewState, a: Actions): HTMLElement {
   );
 }
 
-/** Scorescreen: GAME, KILLS, KILLED, ESCAPE, TOTAL; dazu die Meldungen der Runde. */
+/** Score screen: GAME, KILLS, KILLED, ESCAPE, TOTAL; plus the messages of the round. */
 export function scoreScreen(v: ViewState, a: Actions): HTMLElement {
   const end = v.roundEnd!;
   const room = v.room;

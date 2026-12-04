@@ -3,11 +3,11 @@ import { EMPTY, type Grid } from "./grid.js";
 import { randInt, type Rng } from "./rng.js";
 
 export interface Particle {
-  /** Flugrichtung in Radiant (0 = rechts, PI/2 = unten). */
+  /** Flight direction in radians (0 = right, PI/2 = down). */
   angle: number;
-  /** Gewürfelte Reichweite in Zellen. */
+  /** Rolled range in cells. */
   range: number;
-  /** Letzte Zelle innerhalb des Feldes, die das Partikel erreicht hat. */
+  /** Last cell inside the field that the particle reached. */
   endX: number;
   endY: number;
 }
@@ -16,13 +16,13 @@ export interface ExplosionResult {
   originX: number;
   originY: number;
   particles: Particle[];
-  /** Gelöschte Wand-Zellen als flache Liste [x0, y0, x1, y1, ...], ohne Duplikate. */
+  /** Deleted wall cells as a flat list [x0, y0, x1, y1, ...], without duplicates. */
   cleared: number[];
 }
 
 /**
- * Die Zellen, die ein Partikel nacheinander überfliegt (Schritt t = 1..range),
- * bis es das Feld verlässt. Server (Berechnung) und Client (Animation) nutzen dieselbe Bahn.
+ * The cells a particle passes one after another (step t = 1..range)
+ * until it leaves the field. Server (calculation) and client (animation) use the same path.
  */
 export function particlePath(
   originX: number,
@@ -45,12 +45,12 @@ export function particlePath(
 }
 
 /**
- * Lässt am Ursprung eine Explosion los: Jedes Partikel bekommt eine zufällige Richtung
- * (0..360 Grad) und eine zufällige Reichweite in [minRange, maxRange]. Es fliegt in
- * Schritten von 1 Zelle geradeaus; jede getroffene Wand-Zelle (Spur oder Rand) wird gelöscht.
- * Verlässt ein Partikel das Feld, endet es dort.
+ * Sets off an explosion at the origin: every particle gets a random direction
+ * (0..360 degrees) and a random range in [minRange, maxRange]. It flies straight in
+ * steps of 1 cell; every wall cell it hits (trail or border) is deleted.
+ * If a particle leaves the field, it ends there.
  *
- * Verändert `grid` direkt. Die Würfel kommen ausschließlich aus `rng`.
+ * Modifies `grid` directly. All dice rolls come from `rng` only.
  */
 export function explode(grid: Grid, originX: number, originY: number, cfg: ExplosionConfig, rng: Rng): ExplosionResult {
   const particles: Particle[] = [];

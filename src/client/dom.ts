@@ -1,7 +1,7 @@
 type Child = Node | string | null | undefined | false;
 type Props = Record<string, unknown> & { class?: string; style?: Partial<CSSStyleDeclaration> };
 
-/** Minimaler DOM-Baukasten: h("div", { class: "row" }, "Text", h("span", {}, "...")). */
+/** Minimal DOM builder: h("div", { class: "row" }, "Text", h("span", {}, "...")). */
 export function h<K extends keyof HTMLElementTagNameMap>(tag: K, props: Props = {}, ...children: Child[]): HTMLElementTagNameMap[K] {
   const el = document.createElement(tag);
   for (const [k, v] of Object.entries(props)) {
@@ -16,7 +16,7 @@ export function h<K extends keyof HTMLElementTagNameMap>(tag: K, props: Props = 
   return el;
 }
 
-/** Text auf feste Breite bringen (links- oder rechtsbündig), für den 40-Spalten-Bildschirm. */
+/** Pads text to a fixed width (left or right aligned), for the 40 column screen. */
 export function pad(text: string | number, width: number, right = false): string {
   const s = String(text).slice(0, width);
   return right ? s.padStart(width) : s.padEnd(width);

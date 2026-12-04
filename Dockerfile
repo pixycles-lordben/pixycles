@@ -1,20 +1,20 @@
-# PIXYCLES: ein Container für Spielserver und Client.
-# Bauen:   docker build -t pixycles .
-# Starten: docker run -p 8080:8080 pixycles
+# PIXYCLES: one container for game server and client.
+# Build: docker build -t pixycles .
+# Run:   docker run -p 8080:8080 pixycles
 
-# ---- Build: Client (Vite) und Server (tsc) ----
+# ---- Build: client (Vite) and server (tsc) ----
 FROM node:26-alpine AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
 COPY tsconfig.json tsconfig.server.json vite.config.ts ./
 COPY src ./src
-# Commit für die Versionsanzeige (.git ist nicht im Build-Kontext); die GitHub Action setzt ihn
+# Commit for the version label (.git is not in the build context); the GitHub Action sets it
 ARG GIT_SHA=""
 ENV GIT_SHA=$GIT_SHA
 RUN npm run build
 
-# ---- Laufzeit: nur Produktionsabhängigkeiten und das Gebaute ----
+# ---- Runtime: only production dependencies and the build output ----
 FROM node:26-alpine
 ENV NODE_ENV=production \
     PORT=8080

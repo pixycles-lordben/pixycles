@@ -15,11 +15,11 @@ interface Session {
   playerId: string;
 }
 
-/** Verwaltet alle Räume und ordnet Verbindungen ihren Spielern zu. */
+/** Manages all rooms and maps connections to their players. */
 export class RoomManager {
   private readonly rooms = new Map<string, Room>();
   private readonly sessions = new Map<Connection, Session>();
-  /** Seit wann in einem Raum kein Mensch mehr verbunden ist. */
+  /** Since when no human has been connected in a room. */
   private readonly emptySince = new Map<string, number>();
   readonly metrics = new Metrics();
 
@@ -37,7 +37,7 @@ export class RoomManager {
     return this.rooms.get(code);
   }
 
-  /** Aktueller Stand für die Statistik. */
+  /** Current state for the metrics. */
   liveStats(): LiveStats {
     let playersOnline = 0;
     let roomsPlaying = 0;
@@ -55,7 +55,7 @@ export class RoomManager {
   handleMessage(conn: Connection, raw: string): void {
     const msg = parseClientMessage(raw);
     if (!msg) {
-      conn.send({ t: "error", code: "bad_message", message: "Ungültige Nachricht" });
+      conn.send({ t: "error", code: "bad_message", message: "Invalid message" });
       return;
     }
     try {
@@ -70,7 +70,7 @@ export class RoomManager {
     this.leaveCurrent(conn);
   }
 
-  /** Im Tick-Takt aufrufen. */
+  /** Call at the tick rate. */
   update(now: number = this.now()): void {
     for (const [code, room] of this.rooms) {
       room.update(now);
@@ -96,16 +96,16 @@ export class RoomManager {
   private dispatch(conn: Connection, msg: ClientMessage): void {
     switch (msg.t) {
       case "create": {
-        // Vor dem Verlassen prüfen, damit ein abgelehnter Versuch den Spieler nicht aus seinem Raum wirft
+        // Check before leaving, so a rejected attempt does not throw the player out of their room
         if (conn.canCreateRoom && !conn.canCreateRoom()) {
           this.metrics.limited.create++;
-          throw new GameError("rate_limited", "Zu viele neue Räume, bitte kurz warten");
+          throw new GameError("rate_limited", "Too many new rooms, please wait a moment");
         }
         this.leaveCurrent(conn);
         if (this.rooms.size >= this.cfg.server.maxRooms)
-          throw new GameError("server_full", "Der Server ist voll, bitte später versuchen");
+          throw new GameError("server_full", "The server is full, please try again later");
         const room = new Room(this.newCode(), this.cfg, this.rng);
-        const m = room.join(conn, msg.name); // wirft bei ungültigem Namen, bevor der Raum registriert ist
+        const m = room.join(conn, msg.name); // throws on an invalid name before the room is registered
         room.onRoundEnd = (players, humans) => this.metrics.roundFinished(players, humans);
         this.rooms.set(room.code, room);
         this.sessions.set(conn, { room, playerId: m.id });
@@ -116,7 +116,7 @@ export class RoomManager {
       case "join": {
         const code = normalizeRoomCode(msg.code);
         const room = code ? this.rooms.get(code) : undefined;
-        if (!room) throw new GameError("room_not_found", "Raum nicht gefunden");
+        if (!room) throw new GameError("room_not_found", "Room not found");
         this.leaveCurrent(conn);
         const m = room.join(conn, msg.name);
         this.sessions.set(conn, { room, playerId: m.id });
@@ -126,7 +126,7 @@ export class RoomManager {
       case "rejoin": {
         const code = normalizeRoomCode(msg.code);
         const room = code ? this.rooms.get(code) : undefined;
-        if (!room) throw new GameError("rejoin_failed", "Raum gibt es nicht mehr");
+        if (!room) throw new GameError("rejoin_failed", "The room no longer exists");
         const current = this.sessions.get(conn);
         if (current && (current.room !== room || current.playerId !== msg.id)) this.leaveCurrent(conn);
         const { member, replaced } = room.rejoin(conn, msg.id, msg.token, this.now());
@@ -144,7 +144,7 @@ export class RoomManager {
     }
 
     const s = this.sessions.get(conn);
-    if (!s) throw new GameError("not_in_room", "Du bist in keinem Raum");
+    if (!s) throw new GameError("not_in_room", "You are not in a room");
     switch (msg.t) {
       case "ready":
         s.room.setReady(s.playerId, msg.ready);
@@ -172,8 +172,8 @@ export class RoomManager {
     if (!s) return;
     this.sessions.delete(conn);
     s.room.leave(s.playerId);
-    // Ohne Menschen (auch getrennte) kann niemand zurückkommen: sofort weg.
-    // Sonst entscheidet update() nach der Gnadenfrist.
+    // Without humans (including disconnected ones) nobody can come back: delete right away.
+    // Otherwise update() decides after the grace period.
     if (!s.room.hasHumans) this.deleteRoom(s.room.code);
   }
 

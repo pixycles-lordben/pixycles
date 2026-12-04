@@ -4,19 +4,19 @@ import type { Rng } from "./rng.js";
 import type { Round } from "./round.js";
 
 /**
- * Einfache KI für freie Slots (und für Tests):
- * 1. Gibt es ein erreichbares Loch im Rand, fährt sie auf kürzestem Weg hindurch.
- * 2. Sonst weicht sie Wänden aus und wählt die Richtung mit dem meisten freien Platz.
- * 3. Ab und zu biegt sie zufällig ab, damit Bots nicht berechenbar sind.
+ * Simple AI for free slots (and for tests):
+ * 1. If there is a reachable hole in the border, it drives through it on the shortest path.
+ * 2. Otherwise it avoids walls and picks the direction with the most free space.
+ * 3. Now and then it turns at random, so bots are not predictable.
  */
 export interface BotOptions {
-  /** Obergrenze der Zellen, die pro Richtung für die Platzbewertung gezählt werden. */
+  /** Upper limit of cells counted per direction when rating free space. */
   areaLimit: number;
-  /** Obergrenze der Zellen, die bei der Suche nach einem Loch besucht werden. */
+  /** Upper limit of cells visited when searching for a hole. */
   escapeSearchLimit: number;
-  /** Ab dieser freien Strecke fährt der Bot bevorzugt geradeaus. */
+  /** From this free distance on, the bot prefers to drive straight. */
   minStraightRun: number;
-  /** Wahrscheinlichkeit pro Tick für ein zufälliges Abbiegen (wenn es sicher ist). */
+  /** Probability per tick of a random turn (if it is safe). */
   randomTurnChance: number;
 }
 
@@ -32,8 +32,8 @@ type Option = { turn: Turn | null; dir: Dir };
 const OPTIONS: (Turn | null)[] = [null, "left", "right"];
 
 /**
- * Wiederverwendeter Puffer für Breitensuchen: statt eines Sets wird jede besuchte Zelle
- * mit der aktuellen Suchnummer markiert (kein Aufräumen nötig).
+ * Reused buffer for breadth-first searches: instead of a set, every visited cell is
+ * marked with the current search number (no cleanup needed).
  */
 let marks = new Uint32Array(0);
 let queue = new Int32Array(0);
@@ -64,7 +64,7 @@ function isFree(grid: Grid, x: number, y: number): boolean {
   return isOut(grid, x, y) || grid.get(x, y) === EMPTY;
 }
 
-/** Gibt es eine freie Zelle am äußeren Rand (also ein Loch)? */
+/** Is there a free cell on the outer border (i.e. a hole)? */
 export function hasHole(grid: Grid): boolean {
   const { width: w, height: h } = grid;
   for (let x = 0; x < w; x++) if (grid.get(x, 0) === EMPTY || grid.get(x, h - 1) === EMPTY) return true;
@@ -72,9 +72,9 @@ export function hasHole(grid: Grid): boolean {
   return false;
 }
 
-/** Freie Zellen, die von (x, y) aus erreichbar sind (höchstens `limit`). */
+/** Free cells reachable from (x, y) (at most `limit`). */
 export function reachableArea(grid: Grid, x: number, y: number, limit: number): number {
-  if (isOut(grid, x, y)) return limit; // draußen = entkommen = bestmöglich
+  if (isOut(grid, x, y)) return limit; // outside = escaped = best possible
   if (grid.get(x, y) !== EMPTY) return 0;
   const { width: w, height: h, cells } = grid;
   const mark = beginSearch(cells.length);
@@ -99,7 +99,7 @@ export function reachableArea(grid: Grid, x: number, y: number, limit: number): 
   return Math.min(tail, limit);
 }
 
-/** Anzahl freier Zellen geradeaus bis zur nächsten Wand (höchstens `max`). */
+/** Number of free cells straight ahead up to the next wall (at most `max`). */
 function straightRun(grid: Grid, x: number, y: number, dir: Dir, max: number): number {
   let n = 0;
   let p = step(x, y, dir);
@@ -112,13 +112,13 @@ function straightRun(grid: Grid, x: number, y: number, dir: Dir, max: number): n
 }
 
 /**
- * Kürzester Weg vom Kopf durch ein Loch nach draußen (Breitensuche).
- * Liefert die Richtung des ersten Schritts oder null.
+ * Shortest path from the head through a hole to the outside (breadth-first search).
+ * Returns the direction of the first step or null.
  */
 export function escapeDirection(grid: Grid, x: number, y: number, heading: Dir, limit: number): Dir | null {
   const { width: w, height: h, cells } = grid;
   const mark = beginSearch(cells.length);
-  // Erste Richtung je Zelle, kodiert im Queue-Eintrag: index * 4 + dir
+  // First direction per cell, encoded in the queue entry: index * 4 + dir
   let tail = 0;
   for (const t of OPTIONS) {
     const d = t ? turn(heading, t) : heading;
@@ -148,7 +148,7 @@ export function escapeDirection(grid: Grid, x: number, y: number, heading: Dir, 
   return null;
 }
 
-/** Entscheidet für einen Bot, ob er in diesem Tick abbiegt. */
+/** Decides for a bot whether it turns in this tick. */
 export function botTurn(round: Round, playerId: string, rng: Rng, opts: BotOptions = DEFAULT_BOT_OPTIONS): Turn | null {
   const p = round.player(playerId);
   if (!p.alive) return null;
@@ -157,24 +157,24 @@ export function botTurn(round: Round, playerId: string, rng: Rng, opts: BotOptio
   const toTurn = (target: Dir): Turn | null =>
     target === p.dir ? null : target === turn(p.dir, "left") ? "left" : "right";
 
-  // 1. Entkommen, wenn möglich
+  // 1. Escape if possible
   if (hasHole(grid)) {
     const d = escapeDirection(grid, p.x, p.y, p.dir, opts.escapeSearchLimit);
     if (d !== null) return toTurn(d);
   }
 
-  // 2. Ausweichen: freien Platz je Richtung bewerten
+  // 2. Avoid walls: rate the free space per direction
   const scored = OPTIONS.map((t): Option & { area: number } => {
     const dir = t ? turn(p.dir, t) : p.dir;
     const n = step(p.x, p.y, dir);
     return { turn: t, dir, area: reachableArea(grid, n.x, n.y, opts.areaLimit) };
   });
   const best = Math.max(...scored.map((o) => o.area));
-  if (best === 0) return null; // verloren, egal wohin
+  if (best === 0) return null; // lost, whatever the direction
   const good = scored.filter((o) => o.area >= best * 0.8 && o.area > 0);
   const straight = scored[0]!;
 
-  // 3. ab und zu zufällig abbiegen
+  // 3. turn at random now and then
   if (rng() < opts.randomTurnChance) {
     const turns = good.filter((o) => o.turn !== null);
     if (turns.length > 0) return turns[Math.floor(rng() * turns.length)]!.turn;
@@ -182,7 +182,7 @@ export function botTurn(round: Round, playerId: string, rng: Rng, opts: BotOptio
 
   if (good.includes(straight) && straightRun(grid, p.x, p.y, p.dir, opts.minStraightRun) >= opts.minStraightRun) return null;
 
-  // Unter den guten Richtungen die mit der längsten freien Strecke, bei Gleichstand die größte Fläche
+  // Among the good directions the one with the longest free run, on a tie the largest area
   good.sort(
     (a, b) =>
       straightRun(grid, p.x, p.y, b.dir, 64) - straightRun(grid, p.x, p.y, a.dir, 64) || b.area - a.area,

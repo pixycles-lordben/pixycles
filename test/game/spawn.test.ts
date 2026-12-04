@@ -6,15 +6,15 @@ import { Round } from "../../src/game/round.js";
 import { spawnPositions } from "../../src/game/spawn.js";
 import { players } from "./helpers.js";
 
-describe("Startpositionen", () => {
-  it("2 Spieler: je einer links und rechts, mittig, fahren aufeinander zu", () => {
+describe("start positions", () => {
+  it("2 players: one left and one right, centered, driving towards each other", () => {
     expect(spawnPositions(2, DEFAULT_CONFIG)).toEqual([
       { x: 32, y: 100, dir: Dir.Right },
       { x: 287, y: 100, dir: Dir.Left },
     ]);
   });
 
-  it("6 Spieler: je 3 pro Seite, vertikal verteilt", () => {
+  it("6 players: 3 per side, spread vertically", () => {
     const s = spawnPositions(6, DEFAULT_CONFIG);
     const left = s.filter((p) => p.dir === Dir.Right);
     const right = s.filter((p) => p.dir === Dir.Left);
@@ -22,7 +22,7 @@ describe("Startpositionen", () => {
     expect(right.map((p) => [p.x, p.y])).toEqual([[287, 50], [287, 100], [287, 150]]);
   });
 
-  it("ungerade Anzahl: die linke Seite bekommt einen mehr", () => {
+  it("odd number: the left side gets one more", () => {
     const s = spawnPositions(3, DEFAULT_CONFIG);
     expect(s).toEqual([
       { x: 32, y: 67, dir: Dir.Right },
@@ -31,14 +31,14 @@ describe("Startpositionen", () => {
     ]);
   });
 
-  it("Round nutzt die Standard-Startpositionen und markiert sie als Spur", () => {
+  it("Round uses the default start positions and marks them as trail", () => {
     const r = new Round({ players: players(4) });
     for (const p of r.players) expect(r.grid.get(p.x, p.y)).toBe(trailCell(p.slot));
     expect(r.grid.width).toBe(320);
     expect(r.grid.height).toBe(200);
   });
 
-  it("lehnt zu viele Spieler ab", () => {
+  it("rejects too many players", () => {
     expect(() => new Round({ players: [...players(6), { id: "x", name: "X" }] })).toThrow();
   });
 });

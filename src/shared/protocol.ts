@@ -1,19 +1,19 @@
 /**
- * Nachrichten zwischen Client und Server (JSON über WebSocket).
- * Wird von Server und Client gemeinsam genutzt.
+ * Messages between client and server (JSON over WebSocket).
+ * Shared by server and client.
  */
 import type { Dir, Turn } from "../game/direction.js";
 import type { DeathEvent, MoveEvent, PlayerExplosion, RoundResult } from "../game/round.js";
 import type { ScoreRow } from "../game/scoring.js";
 
-/** 8 Zeichen, damit der Scorescreen in 40 Spalten passt (C64-Textbildschirm). */
+/** 8 characters, so the score screen fits into 40 columns (C64 text screen). */
 export const MAX_NAME_LENGTH = 8;
 export const ROOM_CODE_LENGTH = 4;
-/** WebSocket-Close-Code, wenn eine neue Verbindung dieselbe Sitzung übernimmt. */
+/** WebSocket close code when a new connection takes over the same session. */
 export const CLOSE_REPLACED = 4000;
-/** WebSocket-Close-Code bei zu vielen Verbindungen oder Nachrichten (Policy Violation). */
+/** WebSocket close code for too many connections or messages (policy violation). */
 export const CLOSE_RATE_LIMIT = 1008;
-/** Ohne leicht verwechselbare Zeichen (I, O). */
+/** Without easily confused characters (I, O). */
 export const ROOM_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ";
 
 export type Phase = "lobby" | "countdown" | "playing" | "score";
@@ -23,18 +23,18 @@ export type Phase = "lobby" | "countdown" | "playing" | "score";
 export type ClientMessage =
   | { t: "create"; name: string }
   | { t: "join"; code: string; name: string }
-  /** In der Lobby: bereit zum Spielen. Im Scorescreen: bereit für die nächste Runde. */
+  /** In the lobby: ready to play. On the score screen: ready for the next round. */
   | { t: "ready"; ready: boolean }
-  /** Nur Host: Spiel starten (mindestens 2 Spieler bereit). */
+  /** Host only: start the game (at least 2 players ready). */
   | { t: "start" }
-  /** Abbiegen; seq ist eine pro Verbindung streng steigende laufende Nummer. */
+  /** Turn; seq is a sequence number strictly increasing per connection. */
   | { t: "turn"; turn: Turn; seq: number }
-  /** Nur Host: zurück in die Lobby (bricht ein laufendes Spiel ab). */
+  /** Host only: back to the lobby (aborts a running game). */
   | { t: "toLobby" }
-  /** Nur Host, nur in der Lobby: Bot auf einen freien Platz setzen / den letzten Bot entfernen. */
+  /** Host only, lobby only: put a bot on a free slot / remove the last bot. */
   | { t: "addBot" }
   | { t: "removeBot" }
-  /** Nach Verbindungsabbruch: mit der ID und dem Token aus `welcome` wieder in den Raum. */
+  /** After a dropped connection: back into the room with the ID and token from `welcome`. */
   | { t: "rejoin"; code: string; id: string; token: string }
   | { t: "leave" };
 
@@ -73,13 +73,13 @@ export type ErrorCode =
 
 export type ServerMessage =
   /**
-   * Antwort auf create/join/rejoin: Raum-Code, eigene Spieler-ID und ein geheimer Token,
-   * mit dem sich der Client nach einem Verbindungsabbruch wieder anmelden kann.
+   * Reply to create/join/rejoin: room code, own player ID and a secret token
+   * the client can use to rejoin after a dropped connection.
    */
   | { t: "welcome"; code: string; you: string; token: string }
-  /** Raumzustand; wird bei jeder Änderung an alle im Raum geschickt. */
+  /** Room state; sent to everybody in the room on every change. */
   | { t: "room"; code: string; phase: Phase; hostId: string; members: RoomMember[]; participants: string[] }
-  /** Neue Runde: Feldgröße, Startpositionen und Zeit bis zum Start. */
+  /** New round: field size, start positions and time until the start. */
   | {
       t: "roundStart";
       round: number;
@@ -89,7 +89,7 @@ export type ServerMessage =
       startsInMs: number;
       players: RoundPlayer[];
     }
-  /** Kompletter Rundenzustand für einen Client, der mitten in der Runde wieder einsteigt. */
+  /** Complete round state for a client rejoining in the middle of a round. */
   | {
       t: "snapshot";
       round: number;
@@ -97,13 +97,13 @@ export type ServerMessage =
       height: number;
       tickRate: number;
       tick: number;
-      /** Restzeit des Countdowns (0, wenn die Runde schon läuft). */
+      /** Remaining countdown time (0 if the round is already running). */
       startsInMs: number;
       players: (RoundPlayer & { alive: boolean })[];
-      /** Zellen des Feldes, siehe encodeCells. */
+      /** Cells of the field, see encodeCells. */
       cells: string;
     }
-  /** Gebündelte Ereignisse eines Server-Ticks. */
+  /** Batched events of one server tick. */
   | {
       t: "tick";
       tick: number;
@@ -112,7 +112,7 @@ export type ServerMessage =
       explosions: PlayerExplosion[];
       escapes: string[];
     }
-  /** Rundenende mit Punkten dieser Runde und Gesamtstand. */
+  /** End of round with the points of this round and the overall standings. */
   | {
       t: "roundEnd";
       round: number;
@@ -124,9 +124,9 @@ export type ServerMessage =
     }
   | { t: "error"; code: ErrorCode; message: string };
 
-// ---------- Feld-Kodierung ----------
+// ---------- Field encoding ----------
 
-/** Zellen (1 Byte je Zelle) als Base64 – funktioniert in Node und im Browser. */
+/** Cells (1 byte per cell) as base64 – works in Node and in the browser. */
 export function encodeCells(cells: Uint8Array): string {
   let bin = "";
   for (let i = 0; i < cells.length; i += 0x8000) bin += String.fromCharCode(...cells.subarray(i, i + 0x8000));
@@ -140,9 +140,9 @@ export function decodeCells(data: string): Uint8Array {
   return out;
 }
 
-// ---------- Validierung ----------
+// ---------- Validation ----------
 
-/** Bereinigt einen Spielernamen: Steuerzeichen raus, Leerraum zusammenfassen, Länge begrenzen. */
+/** Cleans up a player name: removes control characters, collapses whitespace, limits the length. */
 export function sanitizeName(raw: unknown): string | null {
   if (typeof raw !== "string") return null;
   const name = raw
@@ -162,7 +162,7 @@ export function normalizeRoomCode(raw: unknown): string | null {
   return code;
 }
 
-/** Prüft eine eingehende Nachricht. Gibt null zurück, wenn sie ungültig ist. */
+/** Checks an incoming message. Returns null if it is invalid. */
 export function parseClientMessage(raw: string): ClientMessage | null {
   let m: unknown;
   try {

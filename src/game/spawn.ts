@@ -8,9 +8,9 @@ export interface Spawn {
 }
 
 /**
- * Startpositionen: Spieler mit geradem Slot (0, 2, 4) starten links und fahren nach rechts,
- * ungerade Slots (1, 3, 5) starten rechts und fahren nach links. Je Seite werden die
- * Spieler gleichmäßig über die Höhe verteilt (bei 6 Spielern 3 pro Seite).
+ * Start positions: players with an even slot (0, 2, 4) start on the left and drive right,
+ * odd slots (1, 3, 5) start on the right and drive left. On each side the players are
+ * spread evenly over the height (with 6 players 3 per side).
  */
 export function spawnPositions(count: number, cfg: Pick<GameConfig, "width" | "height" | "startInset">): Spawn[] {
   const leftCount = Math.ceil(count / 2);

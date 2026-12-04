@@ -1,6 +1,6 @@
 /**
- * C64-Farbpalette (16 Farben; Werte nach der verbreiteten "Pepto"-Messung)
- * und das im Browser gespeicherte Farbschema.
+ * C64 color palette (16 colors; values from the widely used "Pepto" measurement)
+ * and the color scheme stored in the browser.
  */
 export const C64_PALETTE = [
   { name: "BLACK", hex: "#000000" },
@@ -24,14 +24,14 @@ export const C64_PALETTE = [
 export const PALETTE_SIZE = C64_PALETTE.length;
 export const PLAYER_COLOR_COUNT = 6;
 
-/** Farbschema als Indizes in C64_PALETTE. */
+/** Color scheme as indices into C64_PALETTE. */
 export interface ColorScheme {
   background: number;
   border: number;
   players: number[];
 }
 
-/** Graues Feld, schwarze Linien, kräftige Spielerfarben. */
+/** Grey field, black lines, strong player colors. */
 export const DEFAULT_SCHEME: ColorScheme = {
   background: 12,
   border: 0,
@@ -46,7 +46,7 @@ export function hexOf(index: number): string {
   return C64_PALETTE[index]?.hex ?? "#000000";
 }
 
-/** Farbe als 32-Bit-Pixelwert für ImageData (little endian: 0xAABBGGRR). */
+/** Color as a 32 bit pixel value for ImageData (little endian: 0xAABBGGRR). */
 export function pixelOf(index: number): number {
   const hex = hexOf(index);
   const r = parseInt(hex.slice(1, 3), 16);
@@ -55,7 +55,7 @@ export function pixelOf(index: number): number {
   return ((255 << 24) | (b << 16) | (g << 8) | r) >>> 0;
 }
 
-/** Relative Helligkeit 0..1 (für Kontrastentscheidungen). */
+/** Relative luminance 0..1 (for contrast decisions). */
 export function luminance(index: number): number {
   const hex = hexOf(index);
   const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255) as [number, number, number];
@@ -86,6 +86,6 @@ export function saveScheme(storage: Pick<Storage, "setItem"> | undefined, scheme
   try {
     storage?.setItem(STORAGE_KEY, JSON.stringify(scheme));
   } catch {
-    // Speicher voll oder gesperrt: Schema gilt dann nur für diese Sitzung.
+    // Storage full or blocked: the scheme then only applies to this session.
   }
 }

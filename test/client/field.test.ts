@@ -20,8 +20,8 @@ const start: Extract<ServerMessage, { t: "roundStart" }> = {
 
 const tick = (t: Partial<Tick>): Tick => ({ t: "tick", tick: 1, moves: [], deaths: [], explosions: [], escapes: [], ...t });
 
-describe("Client-Feldzustand", () => {
-  it("baut Rand und Startpositionen aus roundStart auf", () => {
+describe("client field state", () => {
+  it("builds border and start positions from roundStart", () => {
     const f = new Field(start, 100);
     expect(f.grid.get(0, 0)).toBe(BORDER);
     expect(f.grid.get(20, 10)).toBe(BORDER);
@@ -30,14 +30,14 @@ describe("Client-Feldzustand", () => {
     expect(f.startsAt).toBe(1100);
   });
 
-  it("schreibt Spuren aus den Tick-Bewegungen fort; Entkommene verlassen das Feld", () => {
+  it("extends trails from the tick moves; escapees leave the field", () => {
     const f = new Field(start, 0);
     f.applyTick(tick({ moves: [{ id: "a", x: 6, y: 5, dir: 1 }, { id: "b", x: 21, y: 5, dir: 1 }], escapes: ["b"] }), 0);
     expect(f.grid.get(6, 5)).toBe(trailCell(0));
     expect(f.players.get("b")).toMatchObject({ x: 21, alive: false });
   });
 
-  it("gelöschte Zellen verschwinden erst, wenn ein Partikel sie erreicht", () => {
+  it("deleted cells only vanish when a particle reaches them", () => {
     const f = new Field(start, 0);
     f.grid.set(7, 5, trailCell(1));
     f.applyTick(
@@ -48,8 +48,8 @@ describe("Client-Feldzustand", () => {
       1000,
     );
     const idx = f.grid.index(7, 5);
-    expect(f.grid.get(7, 5)).toBe(EMPTY); // logisch sofort leer
-    const reach = 1000 + 2 / PARTICLE_SPEED; // zweiter Schritt des Partikels
+    expect(f.grid.get(7, 5)).toBe(EMPTY); // logically empty right away
+    const reach = 1000 + 2 / PARTICLE_SPEED; // second step of the particle
     expect(f.visibleCell(idx, reach - 1)).toBe(trailCell(1));
     expect(f.visibleCell(idx, reach)).toBe(EMPTY);
 
@@ -64,14 +64,14 @@ describe("Client-Feldzustand", () => {
     expect(f.hasEffects()).toBe(false);
   });
 
-  it("fährt ein Spieler in eine noch sichtbar gelöschte Zelle, zählt seine Spur", () => {
+  it("if a player drives into a deleted cell that is still visible, its trail counts", () => {
     const f = new Field(start, 0);
     f.grid.set(7, 5, BORDER);
     f.applyTick(
       tick({ explosions: [{ id: "b", originX: 5, originY: 3, particles: [], cleared: [7, 5] }] }),
       0,
     );
-    // ohne Partikel, das die Zelle erreicht: sofort leer
+    // without a particle reaching the cell: empty right away
     expect(f.visibleCell(f.grid.index(7, 5), 0)).toBe(EMPTY);
     f.grid.set(8, 5, BORDER);
     f.applyTick(
@@ -83,8 +83,8 @@ describe("Client-Feldzustand", () => {
   });
 });
 
-describe("Wiedereinstieg per Snapshot", () => {
-  it("übernimmt Zellen, Positionen, Lebend-Status und Countdown", async () => {
+describe("rejoin via snapshot", () => {
+  it("takes over cells, positions, alive state and countdown", async () => {
     const { encodeCells } = await import("../../src/shared/protocol.js");
     const cells = new Uint8Array(21 * 11);
     cells[0] = BORDER;

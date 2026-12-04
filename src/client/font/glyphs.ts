@@ -1,10 +1,10 @@
 /**
- * PIXYCLES-Pixelschrift: eigene 8x8-Zeichen im Stil der Heimcomputer der 80er.
- * Eigener Entwurf, nicht vom C64-Zeichensatz übernommen.
+ * PIXYCLES pixel font: custom 8x8 characters in the style of 80s home computers.
+ * Own design, not taken from the C64 character set.
  *
- * Jedes Zeichen: 8 Zeilen à 8 Spalten, "#" = Pixel an. Zeile 6 sitzt auf der Grundlinie,
- * Zeile 7 ist Unterlänge (für Komma, Semikolon, Unterstrich). Senkrechte Striche sind 2 Pixel breit.
- * Daraus erzeugt `npm run font` die Schriftdatei (scripts/build-font.ts).
+ * Every character: 8 rows of 8 columns, "#" = pixel on. Row 6 sits on the baseline,
+ * row 7 is the descender (for comma, semicolon, underscore). Vertical strokes are 2 pixels wide.
+ * `npm run font` generates the font file from it (scripts/build-font.ts).
  */
 
 const B = "........";
@@ -84,12 +84,12 @@ export const GLYPHS: Record<string, readonly string[]> = {
   "~": [B, B, "..###.##", ".##.###.", B, B, B, B],
 };
 
-/** Spiegelbildliche Zeichen werden aus ihrem Gegenstück erzeugt. */
+/** Mirror-image characters are generated from their counterpart. */
 const MIRRORED: Record<string, string> = { ")": "(", ">": "<", "\\": "/", "]": "[", "}": "{" };
 for (const [ch, src] of Object.entries(MIRRORED)) {
   GLYPHS[ch] = GLYPHS[src]!.map((row) => [...row].reverse().join(""));
 }
 
-/** Kleinbuchstaben zeigen wie beim Heimcomputer die Großbuchstaben. */
+/** Lowercase letters show the uppercase letters, as on the home computer. */
 export const ALIASES: Record<string, string> = { "ä": "Ä", "ö": "Ö", "ü": "Ü" };
 for (let c = 97; c <= 122; c++) ALIASES[String.fromCharCode(c)] = String.fromCharCode(c - 32);

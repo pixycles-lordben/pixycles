@@ -1,116 +1,116 @@
-# Projekt: Browser-Lightcycle-Spiel (Hommage an "Ultimate Tron II", C64, 1989)
+# Project: browser lightcycle game (homage to "Ultimate Tron II", C64, 1989)
 
-Baue ein Online-Multiplayer-Spiel für 2 bis 6 Spieler im Browser. Das Spielprinzip
-ist eine Hommage an "Ultimate Tron II" (C64). Code, Grafiken, Texte und Sounds des
-Originals werden NICHT übernommen. Eigener Titel (nicht "Tron"): Arbeitstitel "PIXYCLES".
+Build an online multiplayer game for 2 to 6 players in the browser. The game principle
+is a homage to "Ultimate Tron II" (C64). Code, graphics, texts and sounds of the
+original are NOT taken over. Own title (not "Tron"): working title "PIXYCLES".
 
 ## Stack
 
-- Server: Node.js + TypeScript, WebSockets (`ws`), autoritativer Spielzustand
-- Client: Vanilla TypeScript + HTML5 Canvas, kein Framework nötig, Build mit Vite
-- Tests: Vitest für die Spiellogik (läuft ohne Netzwerk)
-- Deployment: Dockerfile, ein Container reicht
+- Server: Node.js + TypeScript, WebSockets (`ws`), authoritative game state
+- Client: vanilla TypeScript + HTML5 canvas, no framework needed, built with Vite
+- Tests: Vitest for the game logic (runs without networking)
+- Deployment: Dockerfile, a single container is enough
 
-## Spielfeld
+## Playing field
 
-- Logisches Raster 320x200 Pixel (Annahme: C64-Auflösung, in der Config änderbar), 1 Zelle = 1 Pixel
-- Im Client ganzzahlig skaliert (nearest-neighbor, `image-rendering: pixelated`)
-- Umgeben von einem 1 Pixel breiten Rand (Wand)
-- Zustand: Zellen-Array (leer / Wand-Spur eines Spielers / Rand)
+- Logical grid of 320x200 pixels (assumption: C64 resolution, configurable), 1 cell = 1 pixel
+- Scaled by an integer factor in the client (nearest-neighbor, `image-rendering: pixelated`)
+- Surrounded by a 1 pixel wide border (wall)
+- State: cell array (empty / wall trail of a player / border)
 
-## Spieler und Steuerung
+## Players and controls
 
-- Jeder Spieler ist 1 Pixel groß und bewegt sich pro Tick 1 Pixel weiter
-- Er zieht eine 1x1-Pixel-Spur hinter sich her
-- NUR zwei Steuerbefehle: links abbiegen und rechts abbiegen (relativ, 90 Grad)
-- Desktop: eigene Tasten (Standard: Pfeil links / Pfeil rechts, konfigurierbar),
-  Mobil: zwei Touch-Flächen links/rechts
-- Startpositionen: Spieler stehen auf ihrer Seite (links/rechts im Feld, bei 6
-  Spielern je 3 pro Seite, vertikal verteilt) und fahren anfangs horizontal
-  zur gegenüberliegenden Seite
+- Every player is 1 pixel in size and moves 1 pixel per tick
+- It draws a 1x1 pixel trail behind it
+- ONLY two commands: turn left and turn right (relative, 90 degrees)
+- Desktop: own keys (default: arrow left / arrow right, configurable),
+  mobile: two touch areas left/right
+- Start positions: players stand on their side (left/right of the field, with 6
+  players 3 per side, spread vertically) and initially drive horizontally
+  towards the opposite side
 
-## Kollision und Explosion
+## Collision and explosion
 
-- Fährt ein Spieler in eine Wand (Rand oder beliebige Spur, auch die eigene), explodiert er
-- Explosion: Pixel-Partikel fliegen in alle Richtungen (360 Grad) vom Aufprallpunkt weg
-- Die Streuung ist wie im Original ZUFÄLLIG: Richtung (und Reichweite innerhalb
-  der konfigurierten Grenzen) jedes Partikels werden bei jeder Explosion neu gewürfelt
-- Jede Wand-Zelle, die ein Partikel trifft, wird gelöscht (Spuren UND Rand)
-- Dadurch entstehen Löcher im äußeren Rand
-- Konfigurierbar in einer Config-Datei: Partikelanzahl, minimale/maximale Reichweite
-- Der Server würfelt (autoritativ) und schickt den Clients nur das Ergebnis
-  (Partikelpositionen und gelöschte Zellen), damit alle dasselbe sehen
-- Für Tests wird der Zufallsgenerator injizierbar gemacht (im Spiel echter Zufall,
-  in Tests ein fester Seed)
-- Frontale Kollision zweier Spieler im selben Tick: beide sterben, beide zählen
-  als gegenseitiger Kill (Meldung z. B. "EGON KILLS WHATEVER")
+- If a player drives into a wall (border or any trail, including its own), it explodes
+- Explosion: pixel particles fly away from the point of impact in all directions (360 degrees)
+- As in the original, the spread is RANDOM: direction (and range within the
+  configured limits) of every particle are rolled anew for every explosion
+- Every wall cell a particle hits is deleted (trails AND border)
+- This creates holes in the outer border
+- Configurable in a config file: number of particles, minimum/maximum range
+- The server rolls the dice (authoritative) and sends the clients only the result
+  (particle positions and deleted cells), so everybody sees the same
+- For tests the random number generator is injectable (real randomness in the game,
+  a fixed seed in tests)
+- Head-on collision of two players in the same tick: both die, both count
+  as a mutual kill (message e.g. "EGON KILLS WHATEVER")
 
-## Entkommen
+## Escaping
 
-- Verlässt ein Spieler das Spielfeld durch ein Loch im Rand, ist die Runde sofort
-  beendet und dieser Spieler hat "escaped"
+- If a player leaves the playing field through a hole in the border, the round ends
+  immediately and this player has "escaped"
 
-## Rundenende
+## End of round
 
-Die Runde endet sofort, wenn
+The round ends immediately when
 
-1. alle bis auf einen Spieler tot sind (der Überlebende gewinnt), oder
-2. ein Spieler entkommen ist, oder
-3. alle gleichzeitig sterben (Unentschieden)
+1. all players but one are dead (the survivor wins), or
+2. a player has escaped, or
+3. everybody dies at the same time (draw)
 
-## Punkte (Scorescreen)
+## Points (score screen)
 
-Spalten wie im Original: GAME, KILLS, KILLED, ESCAPE, TOTAL, ein Eintrag pro Spieler.
-Nach jeder Runde werden die Werte neu berechnet und angezeigt, mit Meldungen wie
-"X KILLS Y" und "Z WINS GAME!". Die genaue Punktformel liegt in `scoring.ts`
-und ist leicht änderbar. Vorschlag für den Start:
+Columns as in the original: GAME, KILLS, KILLED, ESCAPE, TOTAL, one entry per player.
+After every round the values are recalculated and shown, with messages like
+"X KILLS Y" and "Z WINS GAME!". The exact scoring formula lives in `scoring.ts`
+and is easy to change. Suggestion for the start:
 
-- GAME: Punkte nach Platzierung (länger überlebt = mehr)
-- KILLS: +1 pro Kill, KILLED: +1 pro eigenem Tod, ESCAPE: Bonus für Entkommen
-- TOTAL: kumuliert über alle Runden
+- GAME: points by placement (survived longer = more)
+- KILLS: +1 per kill, KILLED: +1 per own death, ESCAPE: bonus for escaping
+- TOTAL: accumulated over all rounds
 
-Weiter mit beliebiger Taste (im Multiplayer: wenn alle bereit sind oder nach Timeout).
+Continue with any key (in multiplayer: when everybody is ready or after a timeout).
 
 ## Screens
 
-1. Intro/Lobby: Name eingeben, Raum erstellen oder per Raum-Code beitreten,
-   Farbschema einstellen (Hintergrund, Rand, Spielerfarben; im Original per Funktionstasten),
-   Start durch den Host, sobald mindestens 2 bereit sind
-2. Spiel: nur Spielfeld, keine HUD-Elemente
-3. Score: siehe oben
+1. Intro/lobby: enter a name, create a room or join by room code,
+   set the color scheme (background, border, player colors; in the original via function keys),
+   started by the host as soon as at least 2 are ready
+2. Game: only the playing field, no HUD elements
+3. Score: see above
 
-## Optik
+## Look
 
-- C64-Anmutung: graues Feld, schwarze Linien, kräftige C64-Palette für Spieler
-- C64-ähnliche Schrift mit freier Lizenz einbinden (Lizenz prüfen)
-- Farbschema wird im Browser gespeichert (localStorage)
+- C64 feel: grey field, black lines, strong C64 palette for the players
+- Include a C64-like font with a free license (check the license)
+- The color scheme is stored in the browser (localStorage)
 
-## Netzwerk
+## Networking
 
-- Server-Tick fest (Startwert 42 Ticks/s – nach Spieltest von 60 auf 70 % reduziert; Explosionspartikel 0,04 statt 0,15 Zellen/ms –, per Config änderbar)
-- Client sendet nur "links"/"rechts" (mit laufender Nummer)
-- Der Server wendet Eingaben im nächsten Tick an; Eingabepuffer pro Spieler,
-  damit schnelle Doppeltipps nicht verloren gehen
-- Optional: feste Eingabeverzögerung von 1 bis 2 Ticks für mehr Fairness (Config)
-- Der Server sendet Ereignisse gebündelt (Positionen, Explosionen, gelöschte Zellen,
-  Rundenende), der Client rendert daraus
-- Reconnect-Möglichkeit bei Verbindungsabbruch (Spieler fährt bis dahin geradeaus)
-- Bots für freie Slots (einfache KI: weicht Wänden aus, nutzt Löcher zum Entkommen),
-  auch für Tests
+- Fixed server tick (start value 42 ticks/s – reduced from 60 to 70 % after play testing; explosion particles 0.04 instead of 0.15 cells/ms –, configurable)
+- The client only sends "left"/"right" (with a sequence number)
+- The server applies inputs in the next tick; input buffer per player,
+  so fast double taps are not lost
+- Optional: fixed input delay of 1 to 2 ticks for more fairness (config)
+- The server sends events in batches (positions, explosions, deleted cells,
+  end of round), the client renders from them
+- Reconnect after a dropped connection (the player keeps driving straight until then)
+- Bots for free slots (simple AI: avoids walls, uses holes to escape),
+  also for tests
 
-## Vorgehen
+## Approach
 
-1. Spiellogik als reine Funktionen/Klassen ohne Netzwerk, mit Tests: Bewegung,
-   Abbiegen, Kollision, Explosion, Löcher, Entkommen, Rundenende, Punkte
-2. Server mit Räumen und Tick-Loop
-3. Client: Canvas-Rendering und Eingabe, danach Lobby, Score-Screen, Farbschema
-4. Bots, Reconnect, Mobile-Steuerung
-5. Dockerfile und kurze README
+1. Game logic as pure functions/classes without networking, with tests: movement,
+   turning, collision, explosion, holes, escaping, end of round, points
+2. Server with rooms and tick loop
+3. Client: canvas rendering and input, then lobby, score screen, color scheme
+4. Bots, reconnect, mobile controls
+5. Dockerfile and a short README
 
-Beginne mit Schritt 1 und frage nach, bevor du Annahmen aus dieser Datei änderst.
+Start with step 1 and ask before changing assumptions from this file.
 
-## Offene Annahmen (später mit Original-Verhalten abgleichen)
+## Open assumptions (to be compared with the original's behavior later)
 
-- Feldgröße (320x200) und Spielgeschwindigkeit
-- Startpositionen bei 6 Spielern
-- Punkteformel
+- Field size (320x200) and game speed
+- Start positions with 6 players
+- Scoring formula

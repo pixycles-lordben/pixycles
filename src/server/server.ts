@@ -13,12 +13,12 @@ export interface RunningServer {
   port: number;
   manager: RoomManager;
   limits: IpLimits;
-  /** Port der Statistik, null wenn abgeschaltet. */
+  /** Port of the metrics, null if disabled. */
   metricsPort: number | null;
   close(): Promise<void>;
 }
 
-/** Startet HTTP-Server (Client-Dateien, Health-Check), WebSocket-Endpunkt `/ws` und die Tick-Schleife. */
+/** Starts the HTTP server (client files, health check), the WebSocket endpoint `/ws` and the tick loop. */
 export async function createGameServer(cfg: FullConfig, port = cfg.server.port): Promise<RunningServer> {
   const manager = new RoomManager(cfg);
   const limits = new IpLimits(cfg.server);
@@ -61,7 +61,7 @@ export async function createGameServer(cfg: FullConfig, port = cfg.server.port):
     ws.on("message", (data, isBinary) => {
       if (limited) return;
       if (!messages.take(now())) {
-        // Kein Mensch schickt so viel: Verbindung trennen statt Eingaben stillschweigend zu verwerfen.
+        // No human sends this much: disconnect instead of silently dropping inputs.
         limited = true;
         manager.metrics.limited.message++;
         ws.close(CLOSE_RATE_LIMIT, "too many messages");
@@ -92,7 +92,7 @@ export async function createGameServer(cfg: FullConfig, port = cfg.server.port):
 
   await listen(http, port);
 
-  // Statistik auf eigenem Port; bei Fly.io holt der interne Prometheus sie dort ab
+  // Metrics on a separate port; on Fly.io the internal Prometheus scrapes them there
   const metricsHttp =
     cfg.server.metricsPort === null
       ? null

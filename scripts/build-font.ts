@@ -1,24 +1,24 @@
 /**
- * Erzeugt die PIXYCLES-Pixelschrift aus den 8x8-Rastern in src/client/font/glyphs.ts.
- * Aufruf: npm run font  ->  src/client/font/pixycles.otf
+ * Generates the PIXYCLES pixel font from the 8x8 grids in src/client/font/glyphs.ts.
+ * Usage: npm run font  ->  src/client/font/pixycles.otf
  */
 import { writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import opentype from "opentype.js";
 import { ALIASES, GLYPHS } from "../src/client/font/glyphs.js";
 
-/** 1 em = 8 Pixel. */
+/** 1 em = 8 pixels. */
 export const UNITS_PER_EM = 1024;
 const PX = UNITS_PER_EM / 8;
-/** Zeile 6 sitzt auf der Grundlinie, Zeile 7 ist Unterlänge. */
+/** Row 6 sits on the baseline, row 7 is the descender. */
 const BASELINE_ROW = 7;
 
 type Point = [number, number];
 
 /**
- * Umrisse der gesetzten Pixel als geschlossene Linienzüge (Rasterkoordinaten, y nach unten).
- * Kanten zwischen zwei gesetzten Pixeln heben sich auf; übrig bleibt der Rand der Fläche,
- * außen im Uhrzeigersinn, Löcher gegen den Uhrzeigersinn.
+ * Outlines of the set pixels as closed polylines (grid coordinates, y downwards).
+ * Edges between two set pixels cancel out; what remains is the border of the area,
+ * outside clockwise, holes counterclockwise.
  */
 export function traceOutlines(rows: readonly string[]): Point[][] {
   const edges = new Map<string, [Point, Point]>();
@@ -64,7 +64,7 @@ export function traceOutlines(rows: readonly string[]): Point[][] {
   return loops;
 }
 
-/** Entfernt Punkte, die mitten auf einer geraden Kante liegen. */
+/** Removes points lying in the middle of a straight edge. */
 function simplify(loop: Point[]): Point[] {
   return loop.filter((p, i) => {
     const prev = loop[(i - 1 + loop.length) % loop.length]!;
@@ -113,20 +113,20 @@ export function buildFont(): opentype.Font {
     ascender: BASELINE_ROW * PX,
     descender: -PX,
     designer: "LordBen",
-    description: "8x8-Pixelschrift für PIXYCLES, eigener Entwurf",
+    description: "8x8 pixel font for PIXYCLES, own design",
     version: "1.0",
     glyphs,
   } as ConstructorParameters<typeof opentype.Font>[0]);
 }
 
-/** Fester Zeitstempel im Font-Header, damit die Datei bei gleichem Inhalt bytegleich bleibt. */
+/** Fixed timestamp in the font header, so the file stays byte-identical for the same content. */
 const FONT_DATE = Date.UTC(2026, 11, 4) / 1000;
-/** Sekunden zwischen 1904-01-01 (OpenType-Epoche) und 1970-01-01. */
+/** Seconds between 1904-01-01 (OpenType epoch) and 1970-01-01. */
 const OPENTYPE_EPOCH_OFFSET = 2082844800;
 
 /**
- * Schriftdatei als Bytes. opentype.js schreibt die aktuelle Uhrzeit in den head-Table;
- * die wird hier durch FONT_DATE ersetzt und die Prüfsummen neu berechnet.
+ * Font file as bytes. opentype.js writes the current time into the head table;
+ * it is replaced by FONT_DATE here and the checksums are recomputed.
  */
 export function fontBytes(font: opentype.Font = buildFont()): Buffer {
   const buf = Buffer.from(font.toArrayBuffer());
@@ -143,13 +143,13 @@ export function fontBytes(font: opentype.Font = buildFont()): Buffer {
   const stamp = BigInt(FONT_DATE + OPENTYPE_EPOCH_OFFSET);
   buf.writeBigUInt64BE(stamp, offset + 20); // created
   buf.writeBigUInt64BE(stamp, offset + 28); // modified
-  buf.writeUInt32BE(0, offset + 8); // checkSumAdjustment für die Berechnung auf 0
+  buf.writeUInt32BE(0, offset + 8); // checkSumAdjustment set to 0 for the calculation
   buf.writeUInt32BE(checksum(buf, offset, length), head + 4);
   buf.writeUInt32BE((0xb1b0afba - checksum(buf, 0, buf.length)) >>> 0, offset + 8);
   return buf;
 }
 
-/** OpenType-Prüfsumme: Summe der 32-Bit-Wörter (mit Nullen aufgefüllt), modulo 2^32. */
+/** OpenType checksum: sum of the 32 bit words (padded with zeros), modulo 2^32. */
 function checksum(buf: Buffer, offset: number, length: number): number {
   let sum = 0;
   for (let i = offset; i < offset + length; i += 4) {
@@ -164,5 +164,5 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const out = "src/client/font/pixycles.otf";
   const buffer = fontBytes();
   writeFileSync(out, buffer);
-  console.log(`${out}: ${Object.keys(GLYPHS).length} Zeichen, ${buffer.length} Bytes`);
+  console.log(`${out}: ${Object.keys(GLYPHS).length} glyphs, ${buffer.length} bytes`);
 }

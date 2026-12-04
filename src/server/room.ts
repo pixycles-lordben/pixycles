@@ -14,16 +14,16 @@ import {
 } from "../shared/protocol.js";
 import type { FullConfig } from "./config.js";
 
-/** Eine Verbindung zu einem Client, unabhängig vom Transport (in Tests ein Fake). */
+/** A connection to a client, independent of the transport (a fake in tests). */
 export interface Connection {
   send(msg: ServerMessage): void;
-  /** Optional: Verbindung serverseitig schließen (z. B. wenn ein Rejoin sie ersetzt). */
+  /** Optional: close the connection on the server side (e.g. when a rejoin replaces it). */
   close?(): void;
-  /** Optional: darf diese Verbindung gerade einen neuen Raum anlegen (Limit pro IP)? */
+  /** Optional: may this connection create a new room right now (limit per IP)? */
   canCreateRoom?(): boolean;
 }
 
-/** Fehler, der als `error`-Nachricht an den Client geht. */
+/** Error that is sent to the client as an `error` message. */
 export class GameError extends Error {
   constructor(
     readonly code: ErrorCode,
@@ -36,11 +36,11 @@ export class GameError extends Error {
 export interface Member {
   readonly id: string;
   name: string;
-  /** null = Verbindung getrennt (Spieler fährt bis Rundenende geradeaus weiter) oder Bot. */
+  /** null = disconnected (the player keeps driving straight until the end of the round) or bot. */
   conn: Connection | null;
   ready: boolean;
   readonly bot: boolean;
-  /** Geheimnis für den Wiedereinstieg nach Verbindungsabbruch (bei Bots leer). */
+  /** Secret for rejoining after a dropped connection (empty for bots). */
   readonly token: string;
 }
 
@@ -55,16 +55,16 @@ function sameToken(a: string, b: string): boolean {
 }
 
 /**
- * Ein Raum: Lobby, Runden, Scorescreen. Kennt kein Netzwerk und keine Uhr;
- * der Aufrufer reicht die aktuelle Zeit (ms) herein und ruft `update` im Tick-Takt auf.
+ * A room: lobby, rounds, score screen. Knows no network and no clock;
+ * the caller passes in the current time (ms) and calls `update` at the tick rate.
  *
- * Ablauf: lobby -> countdown -> playing -> score -> countdown -> ... (bzw. zurück zu lobby)
+ * Flow: lobby -> countdown -> playing -> score -> countdown -> ... (or back to lobby)
  */
 export class Room {
   phase: Phase = "lobby";
   readonly members: Member[] = [];
   hostId = "";
-  /** Spieler-IDs, die im laufenden Spiel mitfahren (Reihenfolge = Slot). */
+  /** Player IDs taking part in the running game (order = slot). */
   participants: string[] = [];
   round: Round | null = null;
   roundNo = 0;
@@ -73,7 +73,7 @@ export class Room {
   private phaseEndsAt = 0;
   private nextId = 1;
   private botSeq = 0;
-  /** Wird nach jeder beendeten Runde aufgerufen (Statistik). */
+  /** Called after every finished round (metrics). */
   onRoundEnd?: (players: number, humans: number) => void;
 
   constructor(
@@ -83,12 +83,12 @@ export class Room {
     private readonly scoring: ScoringRules = DEFAULT_SCORING,
   ) {}
 
-  /** true, wenn kein Mensch mehr verbunden ist. */
+  /** true if no human is connected any more. */
   get isEmpty(): boolean {
     return this.members.every((m) => m.conn === null);
   }
 
-  /** true, wenn noch (verbundene oder getrennte) Menschen im Raum sind, die zurückkommen könnten. */
+  /** true if there are still (connected or disconnected) humans in the room who could come back. */
   get hasHumans(): boolean {
     return this.members.some((m) => !m.bot);
   }
@@ -99,8 +99,8 @@ export class Room {
 
   join(conn: Connection, rawName: unknown): Member {
     const base = sanitizeName(rawName);
-    if (!base) throw new GameError("bad_name", "Bitte einen Namen eingeben");
-    if (this.phase !== "lobby") throw new GameError("game_running", "In diesem Raum läuft gerade ein Spiel");
+    if (!base) throw new GameError("bad_name", "Please enter a name");
+    if (this.phase !== "lobby") throw new GameError("game_running", "A game is running in this room");
     this.requireSpace();
 
     const m: Member = { id: `p${this.nextId++}`, name: this.uniqueName(base), conn, ready: false, bot: false, token: newToken() };
@@ -112,13 +112,13 @@ export class Room {
   }
 
   /**
-   * Wiedereinstieg mit ID und Token. Der Client bekommt den aktuellen Stand:
-   * mitten in der Runde einen Snapshot des Feldes, im Scorescreen das letzte Rundenende.
-   * Gibt die bisherige Verbindung zurück, falls der Spieler noch als verbunden galt.
+   * Rejoin with ID and token. The client gets the current state:
+   * in the middle of a round a snapshot of the field, on the score screen the last end of round.
+   * Returns the previous connection if the player was still considered connected.
    */
   rejoin(conn: Connection, id: string, token: string, now: number): { member: Member; replaced: Connection | null } {
     const m = this.member(id);
-    if (!m || m.bot || !sameToken(m.token, token)) throw new GameError("rejoin_failed", "Wiedereinstieg nicht möglich");
+    if (!m || m.bot || !sameToken(m.token, token)) throw new GameError("rejoin_failed", "Rejoining is not possible");
     const replaced = m.conn;
     m.conn = conn;
     if (this.round && this.participants.includes(m.id)) this.round.resetInputSequence(m.id);
@@ -134,7 +134,7 @@ export class Room {
     return { member: m, replaced };
   }
 
-  /** Verlassen oder Verbindungsabbruch. Wer in einer Runde mitfährt, bleibt als getrennt im Raum. */
+  /** Leaving or a dropped connection. Whoever takes part in a round stays in the room as disconnected. */
   leave(id: string): void {
     const m = this.member(id);
     if (!m || m.bot) return;
@@ -149,7 +149,7 @@ export class Room {
 
   addBot(id: string): void {
     this.requireHost(id);
-    if (this.phase !== "lobby") throw new GameError("wrong_phase", "Bots nur in der Lobby hinzufügen");
+    if (this.phase !== "lobby") throw new GameError("wrong_phase", "Bots can only be added in the lobby");
     this.requireSpace();
     this.botSeq++;
     const name = this.uniqueName(`BOT${this.botSeq}`);
@@ -159,7 +159,7 @@ export class Room {
 
   removeBot(id: string): void {
     this.requireHost(id);
-    if (this.phase !== "lobby") throw new GameError("wrong_phase", "Bots nur in der Lobby entfernen");
+    if (this.phase !== "lobby") throw new GameError("wrong_phase", "Bots can only be removed in the lobby");
     let last = -1;
     this.members.forEach((m, i) => m.bot && (last = i));
     if (last < 0) return;
@@ -169,16 +169,16 @@ export class Room {
 
   setReady(id: string, ready: boolean): void {
     if (this.phase !== "lobby" && this.phase !== "score")
-      throw new GameError("wrong_phase", "Bereit melden geht nur in der Lobby oder im Scorescreen");
+      throw new GameError("wrong_phase", "You can only get ready in the lobby or on the score screen");
     this.requireMember(id).ready = ready;
     this.broadcastRoom();
   }
 
   start(id: string, now: number): void {
     this.requireHost(id);
-    if (this.phase !== "lobby") throw new GameError("wrong_phase", "Das Spiel läuft bereits");
+    if (this.phase !== "lobby") throw new GameError("wrong_phase", "The game is already running");
     const ready = this.members.filter((m) => m.ready && (m.conn || m.bot));
-    if (ready.length < 2) throw new GameError("not_enough_ready", "Mindestens 2 Spieler müssen bereit sein");
+    if (ready.length < 2) throw new GameError("not_enough_ready", "At least 2 players must be ready");
     this.participants = ready.map((m) => m.id);
     this.standings = [];
     this.roundNo = 0;
@@ -193,11 +193,11 @@ export class Room {
 
   toLobby(id: string): void {
     this.requireHost(id);
-    if (this.phase === "lobby") throw new GameError("wrong_phase", "Schon in der Lobby");
+    if (this.phase === "lobby") throw new GameError("wrong_phase", "Already in the lobby");
     this.goLobby();
   }
 
-  /** Wird im Tick-Takt aufgerufen. */
+  /** Called at the tick rate. */
   update(now: number): void {
     switch (this.phase) {
       case "countdown":
@@ -211,8 +211,8 @@ export class Room {
         this.tickRound(now);
         break;
       case "score":
-        // Ist gerade kein Mensch verbunden, wartet der Scorescreen auf einen Wiedereinstieg
-        // (der Raum wird nach der Gnadenfrist ohnehin gelöscht).
+        // If no human is connected right now, the score screen waits for a rejoin
+        // (the room is deleted after the grace period anyway).
         if (this.connectedHumans().length === 0) break;
         if (now >= this.phaseEndsAt || this.allParticipantsReady()) {
           if (this.canContinue()) this.startRound(now);
@@ -326,7 +326,7 @@ export class Room {
     this.broadcastRoom();
   }
 
-  /** Weiter mit der nächsten Runde, solange mindestens ein Mensch verbunden ist und 2 mitfahren können. */
+  /** Continue with the next round as long as at least one human is connected and 2 can take part. */
   private canContinue(): boolean {
     const active = this.participants.map((id) => this.member(id)!).filter((m) => m.conn || m.bot);
     return active.length >= 2 && active.some((m) => m.conn);
@@ -336,25 +336,25 @@ export class Room {
     return this.participants.map((id) => this.member(id)!).filter((m) => m.conn);
   }
 
-  /** Getrennte Spieler und Bots blockieren den Scorescreen nicht. */
+  /** Disconnected players and bots do not block the score screen. */
   private allParticipantsReady(): boolean {
     const humans = this.connectedHumans();
     return humans.length > 0 && humans.every((m) => m.ready);
   }
 
   private requireSpace(): void {
-    if (this.members.length >= this.cfg.server.maxPlayersPerRoom) throw new GameError("room_full", "Der Raum ist voll");
+    if (this.members.length >= this.cfg.server.maxPlayersPerRoom) throw new GameError("room_full", "The room is full");
   }
 
   private requireMember(id: string): Member {
     const m = this.member(id);
-    if (!m) throw new GameError("not_in_room", "Nicht in diesem Raum");
+    if (!m) throw new GameError("not_in_room", "Not in this room");
     return m;
   }
 
   private requireHost(id: string): void {
     this.requireMember(id);
-    if (id !== this.hostId) throw new GameError("not_host", "Nur der Host darf das");
+    if (id !== this.hostId) throw new GameError("not_host", "Only the host can do that");
   }
 
   private uniqueName(base: string): string {

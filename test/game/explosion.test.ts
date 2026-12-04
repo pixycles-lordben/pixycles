@@ -19,13 +19,13 @@ function pairs(flat: number[]): [number, number][] {
   return out;
 }
 
-describe("Explosion", () => {
-  it("ein Partikel fliegt in die gewürfelte Richtung und löscht getroffene Wand-Zellen", () => {
+describe("explosion", () => {
+  it("a particle flies in the rolled direction and deletes wall cells it hits", () => {
     const g = Grid.withBorder(21, 11);
     g.set(6, 5, trailCell(1));
     g.set(8, 5, trailCell(2));
-    g.set(9, 5, trailCell(2)); // außerhalb der Reichweite 3
-    // rng: Winkel 0 (nach rechts), Reichweite = minRange
+    g.set(9, 5, trailCell(2)); // outside range 3
+    // rng: angle 0 (right), range = minRange
     const ex = explode(g, 5, 5, cfg(), sequenceRng([0]));
     expect(pairs(ex.cleared)).toEqual([[6, 5], [8, 5]]);
     expect(ex.particles).toEqual([{ angle: 0, range: 3, endX: 8, endY: 5 }]);
@@ -34,16 +34,16 @@ describe("Explosion", () => {
     expect(g.get(9, 5)).toBe(trailCell(2));
   });
 
-  it("reißt Löcher in den äußeren Rand", () => {
+  it("blasts holes into the outer border", () => {
     const g = Grid.withBorder(21, 11);
-    // Winkel PI (nach links) von (2,5): trifft (1,5) leer, (0,5) Rand, dann Feldende
+    // angle PI (left) from (2,5): hits (1,5) empty, (0,5) border, then end of field
     const ex = explode(g, 2, 5, cfg(), sequenceRng([0.5, 0]));
     expect(pairs(ex.cleared)).toEqual([[0, 5]]);
     expect(g.get(0, 5)).toBe(0);
     expect(ex.particles[0]).toMatchObject({ endX: 0, endY: 5 });
   });
 
-  it("particleStopsAtWall: Partikel bleibt an der ersten Wand stehen", () => {
+  it("particleStopsAtWall: particle stops at the first wall", () => {
     const setup = () => {
       const g = Grid.withBorder(21, 11);
       g.set(6, 5, BORDER);
@@ -56,7 +56,7 @@ describe("Explosion", () => {
     expect(pairs(stop.cleared)).toEqual([[6, 5]]);
   });
 
-  it("Partikelanzahl und Reichweite kommen aus der Config", () => {
+  it("particle count and range come from the config", () => {
     const g = Grid.withBorder(101, 101);
     const c = cfg({ particleCount: 50, minRange: 5, maxRange: 12 });
     const ex = explode(g, 50, 50, c, seededRng(1));
@@ -69,28 +69,28 @@ describe("Explosion", () => {
     }
   });
 
-  it("Streuung ist zufällig: verschiedene Seeds ergeben verschiedene Explosionen", () => {
+  it("spread is random: different seeds give different explosions", () => {
     const c = cfg({ particleCount: 16, minRange: 2, maxRange: 10 });
     const a = explode(Grid.withBorder(41, 41), 20, 20, c, seededRng(1));
     const b = explode(Grid.withBorder(41, 41), 20, 20, c, seededRng(2));
     expect(a.particles).not.toEqual(b.particles);
   });
 
-  it("gleicher Seed ergibt exakt dieselbe Explosion (reproduzierbar)", () => {
+  it("the same seed gives exactly the same explosion (reproducible)", () => {
     const c = cfg({ particleCount: 16, minRange: 2, maxRange: 10 });
     const a = explode(Grid.withBorder(41, 41), 20, 20, c, seededRng(42));
     const b = explode(Grid.withBorder(41, 41), 20, 20, c, seededRng(42));
     expect(a).toEqual(b);
   });
 
-  it("verteilt sich in alle Richtungen (360 Grad)", () => {
+  it("spreads in all directions (360 degrees)", () => {
     const c = cfg({ particleCount: 400, minRange: 2, maxRange: 4 });
     const ex = explode(Grid.withBorder(41, 41), 20, 20, c, seededRng(7));
     const quadrants = new Set(ex.particles.map((p) => Math.floor(p.angle / (Math.PI / 2))));
     expect(quadrants).toEqual(new Set([0, 1, 2, 3]));
   });
 
-  it("löscht nur Wand-Zellen in Reichweite, die danach leer sind", () => {
+  it("only deletes wall cells in range, which are empty afterwards", () => {
     const g = Grid.withBorder(41, 41);
     for (let x = 1; x < 40; x++) for (let y = 15; y <= 25; y += 2) g.set(x, y, trailCell(0));
     const before = g.clone();
@@ -102,16 +102,16 @@ describe("Explosion", () => {
       expect(g.get(x, y)).toBe(0);
       expect(Math.hypot(x - 20, y - 20)).toBeLessThanOrEqual(8 + 1);
       const k = g.index(x, y);
-      expect(seen.has(k)).toBe(false); // keine Duplikate
+      expect(seen.has(k)).toBe(false); // no duplicates
       seen.add(k);
     }
-    // Alles, was nicht gemeldet wurde, ist unverändert.
+    // Everything not reported is unchanged.
     for (let i = 0; i < g.cells.length; i++) {
       if (!seen.has(i)) expect(g.cells[i]).toBe(before.cells[i]);
     }
   });
 
-  it("in der Runde: Explosion am Aufprallpunkt mit injiziertem Zufall", () => {
+  it("in the round: explosion at the point of impact with injected randomness", () => {
     const run = (seed: number) => {
       const r = makeRound(
         [
