@@ -91,6 +91,7 @@ const state = {
   scheme: loadScheme(store) as ColorScheme,
   keys: loadKeys(store) as KeyBindings,
   rebinding: null as "left" | "right" | null,
+  settingsOpen: false,
   error: "",
   errorTimer: 0,
   seq: 0,
@@ -123,6 +124,8 @@ function layout(): void {
   screenEl.style.width = `${(w * scale) / dpr}px`;
   screenEl.style.height = `${(h * scale) / dpr}px`;
   screenEl.style.setProperty("--px", `${(scale / dpr) * (w / LOGICAL_W)}px`);
+  // Das Feld wird in Gerätepixeln gezeichnet: jede Zelle als scale x scale Block
+  renderer.setCellSize(scale);
 }
 
 function view(): ViewState {
@@ -136,6 +139,7 @@ function view(): ViewState {
     scheme: state.scheme,
     keys: state.keys,
     rebinding: state.rebinding,
+    settingsOpen: state.settingsOpen,
     error: state.error,
     busy: state.busy,
   };
@@ -395,6 +399,11 @@ const actions: Actions = {
   },
   rebind(which) {
     state.rebinding = state.rebinding === which ? null : which;
+    render();
+  },
+  toggleSettings() {
+    state.settingsOpen = !state.settingsOpen;
+    if (!state.settingsOpen) state.rebinding = null;
     render();
   },
 };

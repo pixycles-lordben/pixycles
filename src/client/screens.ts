@@ -19,6 +19,8 @@ export interface ViewState {
   scheme: ColorScheme;
   keys: KeyBindings;
   rebinding: "left" | "right" | null;
+  /** Startbildschirm: Farben und Tasten aufgeklappt? */
+  settingsOpen: boolean;
   error: string;
   busy: boolean;
 }
@@ -35,6 +37,7 @@ export interface Actions {
   copyLink(): void;
   cycleColor(target: ColorTarget, delta: number): void;
   rebind(which: "left" | "right"): void;
+  toggleSettings(): void;
   addBot(): void;
   removeBot(): void;
 }
@@ -145,8 +148,9 @@ export function introScreen(v: ViewState, a: Actions): HTMLElement {
     row("ROOM CODE ", code, "  ", button("JOIN", a.join, { disabled: !canGo || v.codeInput.trim().length !== ROOM_CODE_LENGTH })),
     blank(),
     blank(),
-    ...settings(v, a),
+    row(button(v.settingsOpen ? "- SETTINGS" : "+ SETTINGS", a.toggleSettings, { id: "settings-toggle" })),
     blank(),
+    ...(v.settingsOpen ? settings(v, a) : []),
     errorRow(v),
   );
 }

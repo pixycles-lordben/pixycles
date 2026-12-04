@@ -37,7 +37,7 @@ export interface GameConfig {
 export const DEFAULT_CONFIG: GameConfig = {
   width: 320,
   height: 200,
-  tickRate: 48, // 1 Feld pro Tick; 80 % der ursprünglichen 60
+  tickRate: 42, // 1 Feld pro Tick; 70 % der ursprünglichen 60
   inputDelayTicks: 0,
   inputBufferSize: 8,
   startInset: 32,

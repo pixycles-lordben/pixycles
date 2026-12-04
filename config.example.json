@@ -2,7 +2,7 @@
   "game": {
     "width": 320,
     "height": 200,
-    "tickRate": 48,
+    "tickRate": 42,
     "inputDelayTicks": 0,
     "inputBufferSize": 8,
     "startInset": 32,
