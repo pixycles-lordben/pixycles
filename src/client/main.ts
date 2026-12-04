@@ -1,4 +1,3 @@
-import "@fontsource/press-start-2p/400.css";
 import "./style.css";
 import { CLOSE_REPLACED, normalizeRoomCode, sanitizeName, type ServerMessage } from "../shared/protocol.js";
 import { Field } from "./field.js";

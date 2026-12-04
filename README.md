@@ -129,6 +129,8 @@ Startpositionen bei 6 Spielern, Punkteformel.
 
 ## Lizenzen
 
-Schrift: [Press Start 2P](https://fonts.google.com/specimen/Press+Start+2P) von CodeMan38,
-SIL Open Font License 1.1 – Lizenztext liegt unter `src/client/public/licenses/` und wird
-mit ausgeliefert.
+Schrift: eigene 8×8-Pixelschrift „Pixycles“, gehört zum Projekt. Die Zeichen sind als Raster in
+[`src/client/font/glyphs.ts`](src/client/font/glyphs.ts) definiert; `npm run font` erzeugt daraus
+`src/client/font/pixycles.otf` (mit [opentype.js](https://github.com/opentypejs/opentype.js), MIT,
+nur zur Build-Zeit). Nach Änderungen an den Rastern `npm run font` ausführen und die Datei mit
+einchecken; ein Test prüft, dass sie aktuell ist.

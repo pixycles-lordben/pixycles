@@ -1,3 +1,10 @@
+/* Eigene 8x8-Pixelschrift (src/client/font/glyphs.ts, erzeugt mit npm run font) */
+@font-face {
+  font-family: "Pixycles";
+  src: url("./font/pixycles.otf") format("opentype");
+  font-display: block;
+}
+
 :root {
   --bg: #6c6c6c;
   --fg: #000000;
@@ -20,7 +27,7 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
-  font-family: "Press Start 2P", monospace;
+  font-family: "Pixycles", monospace;
   color: var(--fg);
   -webkit-font-smoothing: none;
   font-smooth: never;

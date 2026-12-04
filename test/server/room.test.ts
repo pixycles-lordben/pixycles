@@ -107,7 +107,7 @@ describe("Spielstart", () => {
   });
 
   it("roundStart geht an alle, mit Feldgröße und Startpositionen", () => {
-    const { send, roomWith } = setup();
+    const { cfg, send, roomWith } = setup();
     const { conns, ids } = roomWith(["Anna", "Bob"]);
     send(conns[0]!, { t: "start" });
     for (const c of conns) {
@@ -116,7 +116,7 @@ describe("Spielstart", () => {
         round: 1,
         width: 40,
         height: 20,
-        tickRate: 60,
+        tickRate: cfg.game.tickRate,
         startsInMs: 100,
         players: [
           { id: ids[0], name: "Anna", slot: 0, x: 4, y: 10, dir: 1 },

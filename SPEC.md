@@ -87,7 +87,7 @@ Weiter mit beliebiger Taste (im Multiplayer: wenn alle bereit sind oder nach Tim
 
 ## Netzwerk
 
-- Server-Tick fest (Startwert 60 Ticks/s, per Config änderbar)
+- Server-Tick fest (Startwert 48 Ticks/s – nach Spieltest von 60 auf 80 % reduziert –, per Config änderbar)
 - Client sendet nur "links"/"rechts" (mit laufender Nummer)
 - Der Server wendet Eingaben im nächsten Tick an; Eingabepuffer pro Spieler,
   damit schnelle Doppeltipps nicht verloren gehen
