@@ -3,7 +3,7 @@ import { CLOSE_REPLACED, normalizeRoomCode, sanitizeName, type ServerMessage } f
 import { Field } from "./field.js";
 import { Net } from "./net.js";
 import { cycle, hexOf, loadScheme, luminance, saveScheme, type ColorScheme } from "./palette.js";
-import { fitScale, Renderer } from "./render.js";
+import { fitScale, lineGeometry, Renderer } from "./render.js";
 import { introScreen, lobbyScreen, scoreScreen, type Actions, type ColorTarget, type RoomMsg, type RoundEndMsg, type ViewState } from "./screens.js";
 import { loadKeys, loadName, saveKeys, saveName, type KeyBindings } from "./settings.js";
 
@@ -126,6 +126,10 @@ function layout(): void {
   screenEl.style.setProperty("--px", `${(scale / dpr) * (w / LOGICAL_W)}px`);
   // Das Feld wird in Gerätepixeln gezeichnet: jede Zelle als scale x scale Block
   renderer.setCellSize(scale);
+  // Rahmen der Textbildschirme genauso dünn und an derselben Stelle wie der Spielfeldrand
+  const line = lineGeometry(scale);
+  screenEl.style.setProperty("--line", `${line.thickness / dpr}px`);
+  screenEl.style.setProperty("--line-offset", `${line.offset / dpr}px`);
 }
 
 function view(): ViewState {
