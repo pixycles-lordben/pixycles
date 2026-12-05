@@ -30,7 +30,10 @@ export const DEFAULT_SPEED: Speed = "normal";
 // ---------- Client -> Server ----------
 
 export type ClientMessage =
-  | { t: "create"; name: string }
+  /** New private room; `code` is the room code wished for (otherwise a random one). */
+  | { t: "create"; name: string; code?: string }
+  /** Public room with strangers: joins an open public room in the lobby, or opens a new one. */
+  | { t: "quickJoin"; name: string }
   | { t: "join"; code: string; name: string }
   /** In the lobby: ready to play. On the score screen: ready for the next round. */
   | { t: "ready"; ready: boolean }
@@ -74,6 +77,8 @@ export type ErrorCode =
   | "bad_message"
   | "bad_name"
   | "room_not_found"
+  | "room_exists"
+  | "bad_code"
   | "room_full"
   | "game_running"
   | "not_in_room"
@@ -92,7 +97,22 @@ export type ServerMessage =
    */
   | { t: "welcome"; code: string; you: string; token: string }
   /** Room state; sent to everybody in the room on every change. */
-  | { t: "room"; code: string; phase: Phase; hostId: string; speed: Speed; members: RoomMember[]; participants: string[] }
+  | {
+      t: "room";
+      code: string;
+      phase: Phase;
+      /** Empty in public rooms: they have no host. */
+      hostId: string;
+      speed: Speed;
+      /** Public room: open for strangers, starts by itself, limited number of rounds. */
+      public: boolean;
+      /** Rounds per game (public rooms), null = unlimited. */
+      roundLimit: number | null;
+      /** Public room in the lobby: time until the automatic start, null = not (yet) starting. */
+      autoStartInMs: number | null;
+      members: RoomMember[];
+      participants: string[];
+    }
   /** New round: field size, start positions and time until the start. */
   | {
       t: "roundStart";
@@ -210,7 +230,11 @@ export function parseClientMessage(raw: string): ClientMessage | null {
   const o = m as Record<string, unknown>;
   switch (o.t) {
     case "create":
-      return typeof o.name === "string" ? { t: "create", name: o.name } : null;
+      if (typeof o.name !== "string") return null;
+      if (o.code === undefined) return { t: "create", name: o.name };
+      return typeof o.code === "string" ? { t: "create", name: o.name, code: o.code } : null;
+    case "quickJoin":
+      return typeof o.name === "string" ? { t: "quickJoin", name: o.name } : null;
     case "join":
       return typeof o.name === "string" && typeof o.code === "string"
         ? { t: "join", code: o.code, name: o.name }

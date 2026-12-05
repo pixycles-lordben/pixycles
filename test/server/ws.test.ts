@@ -81,6 +81,16 @@ describe("WebSocket server", () => {
     expect(await res.json()).toEqual({ ok: true, rooms: 0 });
   });
 
+  it("tells the start screen how many players wait in public rooms", async () => {
+    const s = await start();
+    const waiting = async () => (await (await fetch(`http://127.0.0.1:${s.port}/api/lobby`)).json()) as unknown;
+    expect(await waiting()).toEqual({ waiting: 0 });
+    const a = await client(s.port);
+    a.send({ t: "quickJoin", name: "Anna" });
+    await a.waitFor("welcome");
+    expect(await waiting()).toEqual({ waiting: 1 });
+  });
+
   it("two clients: create room, join, start, receive ticks and end of round", async () => {
     const s = await start();
     const a = await client(s.port);

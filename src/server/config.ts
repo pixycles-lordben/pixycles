@@ -37,6 +37,10 @@ export interface ServerConfig {
   metricsPort: number | null;
   /** Directory with the built client (vite build); empty = no static files. */
   staticDir: string;
+  /** Public rooms: rounds per game, then back to the lobby. */
+  publicRounds: number;
+  /** Public rooms: automatic start this long after at least 2 players are ready. */
+  publicAutoStartMs: number;
 }
 
 export const DEFAULT_SERVER_CONFIG: ServerConfig = {
@@ -54,6 +58,8 @@ export const DEFAULT_SERVER_CONFIG: ServerConfig = {
   clientIpHeader: "",
   metricsPort: null,
   staticDir: "dist/client",
+  publicRounds: 5,
+  publicAutoStartMs: 10000,
 };
 
 export interface FullConfig {

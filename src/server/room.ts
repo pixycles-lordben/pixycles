@@ -99,7 +99,19 @@ export class Room {
     private readonly cfg: FullConfig,
     private readonly rng: Rng = defaultRng,
     private readonly scoring: ScoringRules = DEFAULT_SCORING,
+    /** Public room: open for strangers, no host, starts by itself, limited number of rounds. */
+    readonly isPublic = false,
   ) {}
+
+  /** Public room in the lobby: time of the automatic start (0 = not starting). */
+  private autoStartAt = 0;
+  /** Last time passed to `update` (for the remaining time in room messages). */
+  private lastNow = 0;
+
+  /** Rounds per game; null = unlimited (private rooms). */
+  get roundLimit(): number | null {
+    return this.isPublic ? this.cfg.server.publicRounds : null;
+  }
 
   /** true if no human is connected any more. */
   get isEmpty(): boolean {
@@ -219,7 +231,12 @@ export class Room {
 
   start(id: string, now: number): void {
     this.requireHost(id);
+    this.startGame(now);
+  }
+
+  private startGame(now: number): void {
     if (this.phase !== "lobby") throw new GameError("wrong_phase", "The game is already running");
+    this.autoStartAt = 0;
     const ready = this.members.filter((m) => m.ready && (m.conn || m.bot));
     if (ready.length < 2) throw new GameError("not_enough_ready", "At least 2 players must be ready");
     this.participants = ready.map((m) => m.id);
@@ -242,6 +259,7 @@ export class Room {
 
   /** Called often (at least at the tick rate); ticks a running round at the room's own rate. */
   update(now: number): void {
+    this.lastNow = now;
     switch (this.phase) {
       case "countdown":
         if (now >= this.phaseEndsAt) {
@@ -266,12 +284,32 @@ export class Room {
         // (the room is deleted after the grace period anyway).
         if (this.connectedHumans().length === 0) break;
         if (now >= this.phaseEndsAt || this.allParticipantsReady()) {
-          if (this.canContinue()) this.startRound(now);
+          const limitReached = this.roundLimit !== null && this.roundNo >= this.roundLimit;
+          if (this.canContinue() && !limitReached) this.startRound(now);
           else this.goLobby();
         }
         break;
       case "lobby":
+        if (this.isPublic) this.updateAutoStart(now);
         break;
+    }
+  }
+
+  /** Public rooms start by themselves a while after at least 2 connected players are ready. */
+  private updateAutoStart(now: number): void {
+    const ready = this.members.filter((m) => m.ready && m.conn).length >= 2;
+    if (!ready) {
+      if (this.autoStartAt) {
+        this.autoStartAt = 0;
+        this.broadcastRoom();
+      }
+      return;
+    }
+    if (!this.autoStartAt) {
+      this.autoStartAt = now + this.cfg.server.publicAutoStartMs;
+      this.broadcastRoom();
+    } else if (now >= this.autoStartAt) {
+      this.startGame(now);
     }
   }
 
@@ -405,6 +443,7 @@ export class Room {
 
   private requireHost(id: string): void {
     this.requireMember(id);
+    if (this.isPublic) throw new GameError("not_host", "Public rooms have no host");
     if (id !== this.hostId) throw new GameError("not_host", "Only the host can do that");
   }
 
@@ -423,8 +462,11 @@ export class Room {
       t: "room",
       code: this.code,
       phase: this.phase,
-      hostId: this.hostId,
+      hostId: this.isPublic ? "" : this.hostId,
       speed: this.speed,
+      public: this.isPublic,
+      roundLimit: this.roundLimit,
+      autoStartInMs: this.phase === "lobby" && this.autoStartAt ? Math.max(0, this.autoStartAt - this.lastNow) : null,
       members: this.members.map((m) => ({ id: m.id, name: m.name, ready: m.ready, connected: m.conn !== null, bot: m.bot })),
       participants: this.participants,
     });

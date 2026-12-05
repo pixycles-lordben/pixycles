@@ -1,5 +1,14 @@
 import "./style.css";
-import { CLOSE_REPLACED, DEFAULT_SPEED, normalizeRoomCode, sanitizeName, SPEEDS, type ServerMessage } from "../shared/protocol.js";
+import {
+  CLOSE_REPLACED,
+  DEFAULT_SPEED,
+  normalizeRoomCode,
+  ROOM_CODE_ALPHABET,
+  ROOM_CODE_LENGTH,
+  sanitizeName,
+  SPEEDS,
+  type ServerMessage,
+} from "../shared/protocol.js";
 import { ChatPanel } from "./chat.js";
 import { Field } from "./field.js";
 import { Net } from "./net.js";
@@ -20,11 +29,22 @@ const SCORE_ARM_MS = 500;
 const RECONNECT_MAX_DELAY_MS = 4000;
 /** After that we give up (the server keeps the room about this long). */
 const RECONNECT_GIVE_UP_MS = 60000;
+/** How often the start screen asks how many players wait in public rooms. */
+const WAITING_POLL_MS = 5000;
 const LOGICAL_W = 320;
 const LOGICAL_H = 200;
 /** Chat panel: width beside the screen and height below it, in characters/rows of its font. */
 const CHAT_COLUMNS = 24;
 const CHAT_ROWS = 9;
+
+/** Suggested code for a new private room (can be changed before CREATE). */
+function randomRoomCode(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(ROOM_CODE_LENGTH));
+  return [...bytes].map((b) => ROOM_CODE_ALPHABET[b % ROOM_CODE_ALPHABET.length]).join("");
+}
+
+const linkedCode = normalizeRoomCode(new URLSearchParams(location.search).get("room"));
+const suggestedCode = randomRoomCode();
 
 const store = (() => {
   try {
@@ -92,7 +112,11 @@ const state = {
   scoreShownAt: 0,
   scoreDeadline: 0,
   name: loadName(store),
-  codeInput: normalizeRoomCode(new URLSearchParams(location.search).get("room")) ?? "",
+  codeInput: linkedCode ?? suggestedCode,
+  /** The code proposed for CREATE; if the field still shows it, ENTER creates instead of joining. */
+  suggestedCode,
+  autoStartDeadline: 0,
+  waiting: null as number | null,
   scheme: loadScheme(store) as ColorScheme,
   keys: loadKeys(store) as KeyBindings,
   rebinding: null as "left" | "right" | null,
@@ -172,6 +196,10 @@ function view(): ViewState {
     room: state.room,
     roundEnd: state.roundEnd,
     scoreSecondsLeft: Math.max(0, Math.ceil((state.scoreDeadline - performance.now()) / 1000)),
+    autoStartSecondsLeft: state.autoStartDeadline
+      ? Math.max(0, Math.ceil((state.autoStartDeadline - performance.now()) / 1000))
+      : null,
+    waiting: state.waiting,
     scheme: state.scheme,
     keys: state.keys,
     rebinding: state.rebinding,
@@ -185,7 +213,7 @@ function render(): void {
   const focusedId = document.activeElement instanceof HTMLElement ? document.activeElement.id : "";
   const v = view();
   let content: HTMLElement | null = null;
-  if (state.screen === "intro") content = introScreen(v, actions);
+  if (state.screen === "intro") content = introScreen(v, actions, state.codeInput !== state.suggestedCode);
   else if (state.screen === "lobby" && state.room) content = lobbyScreen(v, actions);
   else if (state.screen === "score" && state.roundEnd) content = scoreScreen(v, actions);
   overlay.replaceChildren(...(content ? [content] : []));
@@ -248,6 +276,7 @@ function onMessage(m: ServerMessage): void {
       break;
     case "room":
       state.room = m;
+      state.autoStartDeadline = m.autoStartInMs !== null ? now + m.autoStartInMs : 0;
       updateChatMembers();
       if (m.phase === "lobby") {
         state.field = null;
@@ -412,8 +441,15 @@ const actions: Actions = {
   },
   create() {
     const name = sanitizeName(state.name);
+    const code = normalizeRoomCode(state.codeInput);
     if (!name) return showError("Please enter a name");
-    void withNet((n) => n.send({ t: "create", name }));
+    if (!code) return showError("Room code: 4 letters, no I or O");
+    void withNet((n) => n.send({ t: "create", name, code }));
+  },
+  quickJoin() {
+    const name = sanitizeName(state.name);
+    if (!name) return showError("Please enter a name");
+    void withNet((n) => n.send({ t: "quickJoin", name }));
   },
   join() {
     const name = sanitizeName(state.name);
@@ -436,8 +472,11 @@ const actions: Actions = {
     state.you = null;
     state.field = null;
     clearChat();
+    // The old room's code would join it again: suggest a fresh one
+    state.suggestedCode = state.codeInput = randomRoomCode();
     history.replaceState(null, "", location.pathname);
     setScreen("intro");
+    void pollWaiting();
   },
   toLobby() {
     state.net?.send({ t: "toLobby" });
@@ -564,9 +603,29 @@ function frame(now: number): void {
 }
 
 // Update the remaining time on the score screen
+// Update the remaining time on the score screen and the automatic start in public rooms
 window.setInterval(() => {
-  if (state.screen === "score") render();
+  if (state.screen === "score" || (state.screen === "lobby" && state.autoStartDeadline)) render();
 }, 250);
+
+// Start screen: how many players wait in public rooms
+async function pollWaiting(evenIfHidden = false): Promise<void> {
+  if (state.screen !== "intro" || (document.hidden && !evenIfHidden)) return;
+  try {
+    const res = await fetch("/api/lobby", { cache: "no-store" });
+    const { waiting } = (await res.json()) as { waiting: number };
+    if (waiting !== state.waiting) {
+      state.waiting = waiting;
+      if (state.screen === "intro") render();
+    }
+  } catch {
+    /* not reachable: just show nothing */
+  }
+}
+window.setInterval(() => void pollWaiting(), WAITING_POLL_MS);
+document.addEventListener("visibilitychange", () => void pollWaiting());
+// A tab may still count as hidden while it loads: ask once anyway
+void pollWaiting(true);
 
 window.addEventListener("resize", layout);
 applyScheme();

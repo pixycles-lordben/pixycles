@@ -27,6 +27,8 @@
     "roomCreatesPerMinute": 6,
     "clientIpHeader": "",
     "metricsPort": null,
-    "staticDir": "dist/client"
+    "staticDir": "dist/client",
+    "publicRounds": 5,
+    "publicAutoStartMs": 10000
   }
 }

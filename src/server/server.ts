@@ -36,6 +36,12 @@ export async function createGameServer(cfg: FullConfig, port = cfg.server.port):
       res.end(JSON.stringify({ ok: true, rooms: manager.roomCount }));
       return;
     }
+    // For the start screen: how many players are waiting in public rooms (no personal data)
+    if (req.url === "/api/lobby") {
+      res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" });
+      res.end(JSON.stringify({ waiting: manager.waitingPublic() }));
+      return;
+    }
     if (cfg.server.staticDir && serveStatic(cfg.server.staticDir, req, res)) return;
     res.writeHead(404, { "content-type": "text/plain" });
     res.end("Not found");

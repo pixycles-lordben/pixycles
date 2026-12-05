@@ -15,9 +15,14 @@ Whoever escapes through a hole in the border ends the round immediately.
 
 ## Playing
 
-1. Enter a name, **CREATE ROOM** – or enter a room code and **JOIN**
-   (a link with `?room=CODE` fills in the code; **COPY LINK** in the lobby).
-2. Press **READY**. The host can fill free slots with **+BOT**, choose the **SPEED** (SLOW / NORMAL / FAST) and starts with **START**
+1. Enter a name, then
+   - **with friends:** **CREATE** a private room with the suggested room code (or type your own:
+     4 letters, no I or O), or type a friend's code and **JOIN** (a link with `?room=CODE` fills
+     in the code; **COPY LINK** in the lobby);
+   - **with anyone:** **PLAY NOW** joins an open public room or opens one. Public rooms have no
+     host: the game starts by itself 10 seconds after at least 2 players are ready and goes back
+     to the lobby after 5 rounds; no bots, normal speed.
+2. Press **READY**. In a private room The host can fill free slots with **+BOT**, choose the **SPEED** (SLOW / NORMAL / FAST) and starts with **START**
    as soon as at least 2 players are ready.
    Between rounds (lobby and score screen) everybody can chat in the panel next to the screen
    (**ENTER** to type; click a name to mute that player).

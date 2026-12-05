@@ -37,6 +37,15 @@ export class RoomManager {
     return this.rooms.get(code);
   }
 
+  /** Players waiting in the lobby of a public room (shown on the start screen). */
+  waitingPublic(): number {
+    let n = 0;
+    for (const room of this.rooms.values()) {
+      if (room.isPublic && room.phase === "lobby") n += room.members.filter((m) => !m.bot && m.conn).length;
+    }
+    return n;
+  }
+
   /** Current state for the metrics. */
   liveStats(): LiveStats {
     let playersOnline = 0;
@@ -96,20 +105,32 @@ export class RoomManager {
   private dispatch(conn: Connection, msg: ClientMessage): void {
     switch (msg.t) {
       case "create": {
-        // Check before leaving, so a rejected attempt does not throw the player out of their room
-        if (conn.canCreateRoom && !conn.canCreateRoom()) {
-          this.metrics.limited.create++;
-          throw new GameError("rate_limited", "Too many new rooms, please wait a moment");
+        let code = this.newCode();
+        if (msg.code !== undefined) {
+          const wished = normalizeRoomCode(msg.code);
+          if (!wished) throw new GameError("bad_code", `The room code needs ${ROOM_CODE_LENGTH} letters (no I or O)`);
+          if (this.rooms.has(wished)) throw new GameError("room_exists", "This room already exists - use JOIN");
+          code = wished;
+        }
+        this.createRoom(conn, msg.name, code, false);
+        return;
+      }
+      case "quickJoin": {
+        // The fullest public room that is still in the lobby; otherwise open a new one
+        const current = this.sessions.get(conn)?.room;
+        let best: Room | undefined;
+        for (const room of this.rooms.values()) {
+          if (!room.isPublic || room.phase !== "lobby" || room === current) continue;
+          if (room.members.length >= this.cfg.server.maxPlayersPerRoom) continue;
+          if (!best || room.members.length > best.members.length) best = room;
+        }
+        if (!best) {
+          this.createRoom(conn, msg.name, this.newCode(), true);
+          return;
         }
         this.leaveCurrent(conn);
-        if (this.rooms.size >= this.cfg.server.maxRooms)
-          throw new GameError("server_full", "The server is full, please try again later");
-        const room = new Room(this.newCode(), this.cfg, this.rng);
-        const m = room.join(conn, msg.name); // throws on an invalid name before the room is registered
-        room.onRoundEnd = (players, humans) => this.metrics.roundFinished(players, humans);
-        this.rooms.set(room.code, room);
-        this.sessions.set(conn, { room, playerId: m.id });
-        this.metrics.roomsCreated++;
+        const m = best.join(conn, msg.name);
+        this.sessions.set(conn, { room: best, playerId: m.id });
         this.metrics.joins++;
         return;
       }
@@ -181,6 +202,24 @@ export class RoomManager {
     // Without humans (including disconnected ones) nobody can come back: delete right away.
     // Otherwise update() decides after the grace period.
     if (!s.room.hasHumans) this.deleteRoom(s.room.code);
+  }
+
+  private createRoom(conn: Connection, name: string, code: string, isPublic: boolean): void {
+    // Check before leaving, so a rejected attempt does not throw the player out of their room
+    if (conn.canCreateRoom && !conn.canCreateRoom()) {
+      this.metrics.limited.create++;
+      throw new GameError("rate_limited", "Too many new rooms, please wait a moment");
+    }
+    this.leaveCurrent(conn);
+    if (this.rooms.size >= this.cfg.server.maxRooms)
+      throw new GameError("server_full", "The server is full, please try again later");
+    const room = new Room(code, this.cfg, this.rng, undefined, isPublic);
+    const m = room.join(conn, name); // throws on an invalid name before the room is registered
+    room.onRoundEnd = (players, humans) => this.metrics.roundFinished(players, humans);
+    this.rooms.set(room.code, room);
+    this.sessions.set(conn, { room, playerId: m.id });
+    this.metrics.roomsCreated++;
+    this.metrics.joins++;
   }
 
   private newCode(): string {

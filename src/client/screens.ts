@@ -22,6 +22,10 @@ export interface ViewState {
   roundEnd: RoundEndMsg | null;
   /** Remaining time of the score screen in seconds. */
   scoreSecondsLeft: number;
+  /** Public room: seconds until the automatic start, null = not starting. */
+  autoStartSecondsLeft: number | null;
+  /** Players waiting in public rooms (start screen); null = unknown. */
+  waiting: number | null;
   scheme: ColorScheme;
   keys: KeyBindings;
   rebinding: "left" | "right" | null;
@@ -36,6 +40,8 @@ export interface Actions {
   setCode(v: string): void;
   create(): void;
   join(): void;
+  /** Public room with strangers. */
+  quickJoin(): void;
   toggleReady(): void;
   start(): void;
   leave(): void;
@@ -133,11 +139,11 @@ function errorRow(v: ViewState): Node {
   return h("div", { class: "row center error" }, v.error);
 }
 
-export function introScreen(v: ViewState, a: Actions): HTMLElement {
-  // Enter: join with a complete code, otherwise create a new room
+export function introScreen(v: ViewState, a: Actions, enterJoins: boolean): HTMLElement {
+  // Enter: join if the code was typed in or came with a link, otherwise create a room with the suggested code
   const submit = (e: KeyboardEvent) => {
     if (e.key !== "Enter") return;
-    if (v.codeInput.trim().length === ROOM_CODE_LENGTH) a.join();
+    if (enterJoins) a.join();
     else a.create();
   };
   const name = h("input", {
@@ -163,20 +169,33 @@ export function introScreen(v: ViewState, a: Actions): HTMLElement {
   });
   code.style.width = `${ROOM_CODE_LENGTH}ch`;
   const canGo = !v.busy && v.name.trim().length > 0;
+  const codeComplete = v.codeInput.trim().length === ROOM_CODE_LENGTH;
 
+  // Exactly as many rows as before the public rooms, so the expanded settings still fit
   const rows: Node[] = [
     ...title(),
     center("2-6 PLAYER PIXEL TRAIL DUEL", "dim"),
     blank(),
-    blank(),
     row("NAME      ", name),
     blank(),
-    row("          ", button("CREATE ROOM", a.create, { disabled: !canGo })),
+    row(h("span", { class: "dim" }, "WITH FRIENDS")),
+    row(
+      "ROOM CODE ",
+      code,
+      "  ",
+      button("CREATE", a.create, { disabled: !canGo || !codeComplete }),
+      "  ",
+      button("JOIN", a.join, { disabled: !canGo || !codeComplete }),
+    ),
     blank(),
-    row("ROOM CODE ", code, "  ", button("JOIN", a.join, { disabled: !canGo || v.codeInput.trim().length !== ROOM_CODE_LENGTH })),
+    row(h("span", { class: "dim" }, "WITH ANYONE")),
+    row(
+      "          ",
+      button("PLAY NOW", a.quickJoin, { disabled: !canGo }),
+      v.waiting ? `  ${v.waiting} WAITING` : "",
+    ),
     blank(),
     settingsToggle(v, a),
-    blank(),
     ...(v.settingsOpen ? settings(v, a) : []),
     errorRow(v),
   ];
@@ -225,22 +244,28 @@ export function lobbyScreen(v: ViewState, a: Actions): HTMLElement {
     "div",
     { class: "text" },
     ...title(),
-    row("ROOM ", h("span", { class: "hi" }, room.code), "  ", button("COPY LINK", a.copyLink)),
+    row(room.public ? "PUBLIC ROOM " : "ROOM ", h("span", { class: "hi" }, room.code), "  ", button("COPY LINK", a.copyLink)),
     blank(),
     ...rows,
     blank(),
     row(
       button(me?.ready ? "NOT READY" : "READY", a.toggleReady),
       "  ",
-      isHost
-        ? button("START", a.start, { disabled: readyCount < 2 })
-        : h("span", { class: "dim" }, "HOST STARTS"),
+      room.public
+        ? v.autoStartSecondsLeft !== null
+          ? h("span", { class: "hi" }, `START IN ${v.autoStartSecondsLeft}`)
+          : h("span", { class: "dim" }, "STARTS WITH 2 READY")
+        : isHost
+          ? button("START", a.start, { disabled: readyCount < 2 })
+          : h("span", { class: "dim" }, "HOST STARTS"),
       "  ",
       button("LEAVE", a.leave),
     ),
     // Bots and speed directly below the game buttons, so the expanded settings still fit (24 rows).
     // The speed applies to everybody in the room: only the host changes it, all others see it.
-    isHost
+    room.public
+      ? row(h("span", { class: "dim" }, `PUBLIC: ${room.roundLimit ?? ""} ROUNDS, SPEED ${room.speed.toUpperCase()}`))
+      : isHost
       ? row(
           button("+BOT", a.addBot, { disabled: room.members.length >= 6 }),
           " ",
@@ -289,7 +314,7 @@ export function scoreScreen(v: ViewState, a: Actions): HTMLElement {
     "div",
     { class: "text wide" },
     blank(),
-    center(`ROUND ${end.round}`, "hi"),
+    center(room?.roundLimit ? `ROUND ${end.round} OF ${room.roundLimit}` : `ROUND ${end.round}`, "hi"),
     blank(),
     header,
     blank(),

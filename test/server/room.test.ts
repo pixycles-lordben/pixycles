@@ -14,6 +14,9 @@ describe("rooms", () => {
       phase: "lobby",
       hostId: w.you,
       speed: "normal",
+      public: false,
+      roundLimit: null,
+      autoStartInMs: null,
       members: [{ id: w.you, name: "Egon", ready: false, connected: true, bot: false }],
       participants: [],
     });
