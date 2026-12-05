@@ -1,5 +1,5 @@
 import "./style.css";
-import { CLOSE_REPLACED, normalizeRoomCode, sanitizeName, type ServerMessage } from "../shared/protocol.js";
+import { CLOSE_REPLACED, DEFAULT_SPEED, normalizeRoomCode, sanitizeName, SPEEDS, type ServerMessage } from "../shared/protocol.js";
 import { Field } from "./field.js";
 import { Net } from "./net.js";
 import { cycle, hexOf, loadScheme, luminance, saveScheme, type ColorScheme } from "./palette.js";
@@ -384,6 +384,11 @@ const actions: Actions = {
   },
   removeBot() {
     state.net?.send({ t: "removeBot" });
+  },
+  cycleSpeed() {
+    const current = state.room?.speed ?? DEFAULT_SPEED;
+    const next = SPEEDS[(SPEEDS.indexOf(current) + 1) % SPEEDS.length]!;
+    state.net?.send({ t: "setSpeed", speed: next });
   },
   copyLink() {
     const url = `${location.origin}${location.pathname}?room=${state.room?.code ?? ""}`;

@@ -46,6 +46,8 @@ export interface Actions {
   toggleSettings(): void;
   addBot(): void;
   removeBot(): void;
+  /** Host only: next game speed (SLOW -> NORMAL -> FAST -> SLOW). */
+  cycleSpeed(): void;
 }
 
 const row = (...children: (Node | string | null | false)[]) => h("div", { class: "row" }, ...children);
@@ -236,17 +238,17 @@ export function lobbyScreen(v: ViewState, a: Actions): HTMLElement {
       "  ",
       button("LEAVE", a.leave),
     ),
-    // Bot buttons directly below the game buttons, so the expanded settings still fit (24 rows)
-    ...(isHost
-      ? [
-          row(
-            button("+BOT", a.addBot, { disabled: room.members.length >= 6 }),
-            " ",
-            button("-BOT", a.removeBot, { disabled: !room.members.some((m) => m.bot) }),
-            h("span", { class: "dim" }, "  FILL FREE SLOTS"),
-          ),
-        ]
-      : []),
+    // Bots and speed directly below the game buttons, so the expanded settings still fit (24 rows).
+    // The speed applies to everybody in the room: only the host changes it, all others see it.
+    isHost
+      ? row(
+          button("+BOT", a.addBot, { disabled: room.members.length >= 6 }),
+          " ",
+          button("-BOT", a.removeBot, { disabled: !room.members.some((m) => m.bot) }),
+          "   SPEED ",
+          button(room.speed.toUpperCase(), a.cycleSpeed, { id: "speed" }),
+        )
+      : row(h("span", { class: "dim" }, "SPEED "), room.speed.toUpperCase()),
     blank(),
     settingsToggle(v, a),
     ...(v.settingsOpen ? settings(v, a) : []),

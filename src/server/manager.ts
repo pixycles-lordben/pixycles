@@ -164,6 +164,9 @@ export class RoomManager {
       case "removeBot":
         s.room.removeBot(s.playerId);
         return;
+      case "setSpeed":
+        s.room.setSpeed(s.playerId, msg.speed);
+        return;
     }
   }
 

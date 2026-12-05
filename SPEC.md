@@ -87,7 +87,7 @@ Continue with any key (in multiplayer: when everybody is ready or after a timeou
 
 ## Networking
 
-- Fixed server tick (start value 42 ticks/s – reduced from 60 to 70 % after play testing; explosion particles 0.04 instead of 0.15 cells/ms –, configurable)
+- Fixed server tick (start value 42 ticks/s – reduced from 60 to 70 % after play testing; explosion particles 0.04 instead of 0.15 cells/ms –, configurable). The host picks a speed per room in the lobby: SLOW (70 %), NORMAL (100 %) or FAST (120 % of the configured tick rate); the explosion particles keep their speed
 - The client only sends "left"/"right" (with a sequence number)
 - The server applies inputs in the next tick; input buffer per player,
   so fast double taps are not lost

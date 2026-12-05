@@ -18,6 +18,13 @@ export const ROOM_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ";
 
 export type Phase = "lobby" | "countdown" | "playing" | "score";
 
+/** Game speed of a room, chosen by the host in the lobby. */
+export type Speed = "slow" | "normal" | "fast";
+export const SPEEDS: readonly Speed[] = ["slow", "normal", "fast"];
+/** Factor on the configured tick rate (normal = today's speed, slow 30 % slower, fast 20 % faster). */
+export const SPEED_FACTORS: Record<Speed, number> = { slow: 0.7, normal: 1, fast: 1.2 };
+export const DEFAULT_SPEED: Speed = "normal";
+
 // ---------- Client -> Server ----------
 
 export type ClientMessage =
@@ -34,6 +41,8 @@ export type ClientMessage =
   /** Host only, lobby only: put a bot on a free slot / remove the last bot. */
   | { t: "addBot" }
   | { t: "removeBot" }
+  /** Host only, lobby only: game speed for the next game. */
+  | { t: "setSpeed"; speed: Speed }
   /** After a dropped connection: back into the room with the ID and token from `welcome`. */
   | { t: "rejoin"; code: string; id: string; token: string }
   | { t: "leave" };
@@ -78,7 +87,7 @@ export type ServerMessage =
    */
   | { t: "welcome"; code: string; you: string; token: string }
   /** Room state; sent to everybody in the room on every change. */
-  | { t: "room"; code: string; phase: Phase; hostId: string; members: RoomMember[]; participants: string[] }
+  | { t: "room"; code: string; phase: Phase; hostId: string; speed: Speed; members: RoomMember[]; participants: string[] }
   /** New round: field size, start positions and time until the start. */
   | {
       t: "roundStart";
@@ -189,6 +198,8 @@ export function parseClientMessage(raw: string): ClientMessage | null {
       return typeof o.code === "string" && typeof o.id === "string" && typeof o.token === "string"
         ? { t: "rejoin", code: o.code, id: o.id, token: o.token }
         : null;
+    case "setSpeed":
+      return SPEEDS.includes(o.speed as Speed) ? { t: "setSpeed", speed: o.speed as Speed } : null;
     case "start":
     case "toLobby":
     case "addBot":

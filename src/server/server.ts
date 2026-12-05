@@ -9,6 +9,12 @@ import { RoomManager } from "./manager.js";
 import type { Connection } from "./room.js";
 import { serveStatic } from "./static.js";
 
+/**
+ * Step of the game loop in ms. Finer than any tick rate, because every room ticks
+ * at its own rate (speed setting); a coarse loop would make the ticks uneven.
+ */
+const LOOP_MS = 4;
+
 export interface RunningServer {
   port: number;
   manager: RoomManager;
@@ -88,7 +94,7 @@ export async function createGameServer(cfg: FullConfig, port = cfg.server.port):
     limits.prune(now());
   }, cfg.server.heartbeatMs);
 
-  const stopLoop = startLoop(1000 / cfg.game.tickRate, (now) => manager.update(now));
+  const stopLoop = startLoop(LOOP_MS, (now) => manager.update(now));
 
   await listen(http, port);
 

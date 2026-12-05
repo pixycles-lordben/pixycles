@@ -17,7 +17,7 @@ Whoever escapes through a hole in the border ends the round immediately.
 
 1. Enter a name, **CREATE ROOM** – or enter a room code and **JOIN**
    (a link with `?room=CODE` fills in the code; **COPY LINK** in the lobby).
-2. Press **READY**. The host can fill free slots with **+BOT** and starts with **START**
+2. Press **READY**. The host can fill free slots with **+BOT**, choose the **SPEED** (SLOW / NORMAL / FAST) and starts with **START**
    as soon as at least 2 players are ready.
 3. Controls:
    - Keyboard: arrow left / arrow right (can be changed under **+ SETTINGS**)

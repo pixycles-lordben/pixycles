@@ -5,12 +5,15 @@ import { defaultRng, type Rng } from "../game/rng.js";
 import { Round } from "../game/round.js";
 import { accumulate, DEFAULT_SCORING, roundMessages, scoreRound, type ScoreRow, type ScoringRules } from "../game/scoring.js";
 import {
+  DEFAULT_SPEED,
   encodeCells,
   MAX_NAME_LENGTH,
   sanitizeName,
+  SPEED_FACTORS,
   type ErrorCode,
   type Phase,
   type ServerMessage,
+  type Speed,
 } from "../shared/protocol.js";
 import type { FullConfig } from "./config.js";
 
@@ -48,6 +51,9 @@ type RoundEndMsg = Extract<ServerMessage, { t: "roundEnd" }>;
 
 const newToken = () => randomBytes(16).toString("hex");
 
+/** Late ticks are caught up, but at most this many per `update`. */
+const MAX_CATCH_UP_TICKS = 10;
+
 function sameToken(a: string, b: string): boolean {
   const x = Buffer.from(a);
   const y = Buffer.from(b);
@@ -56,7 +62,8 @@ function sameToken(a: string, b: string): boolean {
 
 /**
  * A room: lobby, rounds, score screen. Knows no network and no clock;
- * the caller passes in the current time (ms) and calls `update` at the tick rate.
+ * the caller passes in the current time (ms) and calls `update` often (at least at the tick rate);
+ * the room ticks a running round at its own rate, which depends on the chosen speed.
  *
  * Flow: lobby -> countdown -> playing -> score -> countdown -> ... (or back to lobby)
  */
@@ -71,6 +78,10 @@ export class Room {
   standings: ScoreRow[] = [];
   private lastRoundEnd: RoundEndMsg | null = null;
   private phaseEndsAt = 0;
+  /** Game speed, set by the host in the lobby. */
+  speed: Speed = DEFAULT_SPEED;
+  /** Time of the next round tick while playing. */
+  private nextTickAt = 0;
   private nextId = 1;
   private botSeq = 0;
   /** Called after every finished round (metrics). */
@@ -167,6 +178,18 @@ export class Room {
     this.broadcastRoom();
   }
 
+  setSpeed(id: string, speed: Speed): void {
+    this.requireHost(id);
+    if (this.phase !== "lobby") throw new GameError("wrong_phase", "The speed can only be changed in the lobby");
+    this.speed = speed;
+    this.broadcastRoom();
+  }
+
+  /** Round ticks per second at the chosen speed (1 cell per tick). */
+  get tickRate(): number {
+    return this.cfg.game.tickRate * SPEED_FACTORS[this.speed];
+  }
+
   setReady(id: string, ready: boolean): void {
     if (this.phase !== "lobby" && this.phase !== "score")
       throw new GameError("wrong_phase", "You can only get ready in the lobby or on the score screen");
@@ -197,19 +220,27 @@ export class Room {
     this.goLobby();
   }
 
-  /** Called at the tick rate. */
+  /** Called often (at least at the tick rate); ticks a running round at the room's own rate. */
   update(now: number): void {
     switch (this.phase) {
       case "countdown":
         if (now >= this.phaseEndsAt) {
           this.phase = "playing";
+          this.nextTickAt = now + 1000 / this.tickRate;
           this.broadcastRoom();
         }
         break;
-      case "playing":
-        this.steerBots();
-        this.tickRound(now);
+      case "playing": {
+        const stepMs = 1000 / this.tickRate;
+        for (let n = 0; this.phase === "playing" && now >= this.nextTickAt && n < MAX_CATCH_UP_TICKS; n++) {
+          this.steerBots();
+          this.tickRound(this.nextTickAt);
+          this.nextTickAt += stepMs;
+        }
+        // After a long stall the round goes on from now instead of racing to catch up
+        if (now - this.nextTickAt > 1000) this.nextTickAt = now;
         break;
+      }
       case "score":
         // If no human is connected right now, the score screen waits for a rejoin
         // (the room is deleted after the grace period anyway).
@@ -282,7 +313,7 @@ export class Room {
       round: this.roundNo,
       width: this.cfg.game.width,
       height: this.cfg.game.height,
-      tickRate: this.cfg.game.tickRate,
+      tickRate: this.tickRate,
       startsInMs: this.cfg.server.roundStartDelayMs,
       players: this.round.players.map((p) => ({ id: p.id, name: p.name, slot: p.slot, x: p.x, y: p.y, dir: p.dir })),
     });
@@ -296,7 +327,7 @@ export class Room {
       round: this.roundNo,
       width: round.grid.width,
       height: round.grid.height,
-      tickRate: this.cfg.game.tickRate,
+      tickRate: this.tickRate,
       tick: round.tickCount,
       startsInMs: this.phase === "countdown" ? Math.max(0, this.phaseEndsAt - now) : 0,
       players: round.players.map((p) => ({
@@ -373,6 +404,7 @@ export class Room {
       code: this.code,
       phase: this.phase,
       hostId: this.hostId,
+      speed: this.speed,
       members: this.members.map((m) => ({ id: m.id, name: m.name, ready: m.ready, connected: m.conn !== null, bot: m.bot })),
       participants: this.participants,
     });
