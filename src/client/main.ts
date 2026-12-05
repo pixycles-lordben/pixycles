@@ -1,5 +1,6 @@
 import "./style.css";
 import { CLOSE_REPLACED, DEFAULT_SPEED, normalizeRoomCode, sanitizeName, SPEEDS, type ServerMessage } from "../shared/protocol.js";
+import { ChatPanel } from "./chat.js";
 import { Field } from "./field.js";
 import { Net } from "./net.js";
 import { cycle, hexOf, loadScheme, luminance, saveScheme, type ColorScheme } from "./palette.js";
@@ -21,6 +22,9 @@ const RECONNECT_MAX_DELAY_MS = 4000;
 const RECONNECT_GIVE_UP_MS = 60000;
 const LOGICAL_W = 320;
 const LOGICAL_H = 200;
+/** Chat panel: width beside the screen and height below it, in characters/rows of its font. */
+const CHAT_COLUMNS = 24;
+const CHAT_ROWS = 9;
 
 const store = (() => {
   try {
@@ -74,6 +78,7 @@ const statusEl = document.getElementById("status")!;
 const canvas = document.getElementById("field") as HTMLCanvasElement;
 const overlay = document.getElementById("overlay")!;
 const renderer = new Renderer(canvas);
+const chat = new ChatPanel(document.getElementById("chat")!, (text) => state.net?.send({ t: "chat", text }));
 
 const state = {
   screen: "intro" as Screen,
@@ -98,6 +103,8 @@ const state = {
   reconnecting: false,
   reconnectSince: 0,
   reconnectAttempt: 0,
+  /** Room the chat log belongs to (a new room starts with an empty chat). */
+  chatRoom: "",
 };
 
 // ---------- Rendering ----------
@@ -115,12 +122,37 @@ function applyScheme(): void {
   root.setProperty("--page", luminance(border) < 0.3 ? "#959595" : "#000000");
 }
 
+/** The chat is open between rounds: in the lobby and on the score screen. */
+const chatVisible = () => !!state.room && (state.screen === "lobby" || state.screen === "score");
+
 function layout(): void {
   const w = state.field?.width ?? LOGICAL_W;
   const h = state.field?.height ?? LOGICAL_H;
   const dpr = window.devicePixelRatio || 1;
+  const winW = window.innerWidth;
+  const winH = window.innerHeight;
   // Scale by an integer factor in real device pixels, so every field pixel has the same size.
-  const scale = fitScale(window.innerWidth * dpr, window.innerHeight * dpr, w, h);
+  let scale = fitScale(winW * dpr, winH * dpr, w, h);
+  let below = false;
+  const withChat = chatVisible();
+  chat.el.hidden = !withChat;
+  if (withChat) {
+    // Chat font with 2 device-independent pixels per font pixel, rounded to whole device pixels
+    const chatPx = Math.max(1, Math.round(2 * dpr)) / dpr;
+    const em = 8 * chatPx;
+    const sideScale = fitScale((winW - (CHAT_COLUMNS + 2) * em) * dpr, winH * dpr, w, h);
+    const belowScale = fitScale(winW * dpr, (winH - (CHAT_ROWS + 2) * em) * dpr, w, h);
+    below = belowScale > sideScale;
+    scale = Math.max(sideScale, belowScale);
+    const screenW = (w * scale) / dpr;
+    const screenH = (h * scale) / dpr;
+    chat.el.style.setProperty("--px", `${chatPx}px`);
+    chat.el.style.width = below ? `${screenW}px` : `${CHAT_COLUMNS * em}px`;
+    chat.el.style.height = below ? `${CHAT_ROWS * em}px` : `${screenH}px`;
+  } else if (chat.focused) {
+    chat.input.blur();
+  }
+  document.body.classList.toggle("chat-below", withChat && below);
   screenEl.style.width = `${(w * scale) / dpr}px`;
   screenEl.style.height = `${(h * scale) / dpr}px`;
   screenEl.style.setProperty("--px", `${(scale / dpr) * (w / LOGICAL_W)}px`);
@@ -182,6 +214,20 @@ function setScreen(s: Screen): void {
   render();
 }
 
+// ---------- Chat ----------
+
+/** The other human players can be muted in the chat panel. */
+function updateChatMembers(): void {
+  chat.setMembers((state.room?.members ?? []).filter((m) => !m.bot && m.id !== state.you));
+}
+
+function clearChat(): void {
+  state.chatRoom = "";
+  chat.log.clear();
+  chat.input.value = "";
+  updateChatMembers();
+}
+
 // ---------- Network ----------
 
 function onMessage(m: ServerMessage): void {
@@ -193,11 +239,16 @@ function onMessage(m: ServerMessage): void {
       state.reconnecting = false;
       state.reconnectAttempt = 0;
       session.save({ code: m.code, id: m.you, token: m.token });
+      if (state.chatRoom !== m.code) {
+        clearChat();
+        state.chatRoom = m.code;
+      }
       render();
       history.replaceState(null, "", `?room=${m.code}`);
       break;
     case "room":
       state.room = m;
+      updateChatMembers();
       if (m.phase === "lobby") {
         state.field = null;
         state.roundEnd = null;
@@ -230,8 +281,17 @@ function onMessage(m: ServerMessage): void {
         setScreen("score");
       }
       break;
+    case "chat":
+      chat.log.add({ from: m.from, name: m.name, text: m.text });
+      chat.update();
+      break;
     case "error":
       state.busy = false;
+      if (m.code === "chat_too_fast") {
+        chat.log.notice(m.message.toUpperCase());
+        chat.update();
+        return;
+      }
       if (m.code === "rejoin_failed") return rejoinFailed();
       showError(m.message);
       break;
@@ -288,6 +348,7 @@ function startReconnect(): void {
 }
 
 function resetToIntro(): void {
+  clearChat();
   state.you = null;
   state.room = null;
   state.field = null;
@@ -318,6 +379,7 @@ function onClose(code: number): void {
   state.roundEnd = null;
   state.busy = false;
   state.screen = "intro";
+  clearChat();
   showError("Connection lost");
 }
 
@@ -373,6 +435,7 @@ const actions: Actions = {
     state.room = null;
     state.you = null;
     state.field = null;
+    clearChat();
     history.replaceState(null, "", location.pathname);
     setScreen("intro");
   },
@@ -443,6 +506,13 @@ window.addEventListener("keydown", (e) => {
     return;
   }
 
+  // Between rounds ENTER opens the chat line (on the score screen instead of "any key")
+  if (e.key === "Enter" && !e.repeat && chatVisible() && (state.screen === "score" || !(e.target instanceof HTMLButtonElement))) {
+    e.preventDefault();
+    chat.focus();
+    return;
+  }
+
   if (state.screen === "score") {
     if (e.repeat || MODIFIERS.has(e.key)) return;
     if (performance.now() - state.scoreShownAt < SCORE_ARM_MS) return;
@@ -468,6 +538,7 @@ window.addEventListener("pointerdown", (e) => {
     if (isParticipant()) state.net?.send({ t: "turn", turn, seq: ++state.seq });
   } else if (state.screen === "score") {
     if (performance.now() - state.scoreShownAt < SCORE_ARM_MS) return;
+    if (e.target instanceof Node && chat.el.contains(e.target)) return;
     if (e.target instanceof HTMLButtonElement) return;
     e.preventDefault();
     if (isParticipant()) state.net?.send({ t: "ready", ready: true });

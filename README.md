@@ -19,6 +19,8 @@ Whoever escapes through a hole in the border ends the round immediately.
    (a link with `?room=CODE` fills in the code; **COPY LINK** in the lobby).
 2. Press **READY**. The host can fill free slots with **+BOT**, choose the **SPEED** (SLOW / NORMAL / FAST) and starts with **START**
    as soon as at least 2 players are ready.
+   Between rounds (lobby and score screen) everybody can chat in the panel next to the screen
+   (**ENTER** to type; click a name to mute that player).
 3. Controls:
    - Keyboard: arrow left / arrow right (can be changed under **+ SETTINGS**)
    - Touch: tap the left or right half of the screen

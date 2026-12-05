@@ -9,6 +9,8 @@ import type { ScoreRow } from "../game/scoring.js";
 /** 8 characters, so the score screen fits into 40 columns (C64 text screen). */
 export const MAX_NAME_LENGTH = 8;
 export const ROOM_CODE_LENGTH = 4;
+/** Maximum length of a chat message. */
+export const MAX_CHAT_LENGTH = 60;
 /** WebSocket close code when a new connection takes over the same session. */
 export const CLOSE_REPLACED = 4000;
 /** WebSocket close code for too many connections or messages (policy violation). */
@@ -43,6 +45,8 @@ export type ClientMessage =
   | { t: "removeBot" }
   /** Host only, lobby only: game speed for the next game. */
   | { t: "setSpeed"; speed: Speed }
+  /** Chat message to everybody in the room; only in the lobby and on the score screen. */
+  | { t: "chat"; text: string }
   /** After a dropped connection: back into the room with the ID and token from `welcome`. */
   | { t: "rejoin"; code: string; id: string; token: string }
   | { t: "leave" };
@@ -78,7 +82,8 @@ export type ErrorCode =
   | "wrong_phase"
   | "server_full"
   | "rejoin_failed"
-  | "rate_limited";
+  | "rate_limited"
+  | "chat_too_fast";
 
 export type ServerMessage =
   /**
@@ -131,6 +136,11 @@ export type ServerMessage =
       standings: ScoreRow[];
       continueInMs: number;
     }
+  /**
+   * Chat message, relayed to everybody in the room (including the sender).
+   * Not stored on the server; the name is sent along, so it can be shown after the sender left.
+   */
+  | { t: "chat"; from: string; name: string; text: string }
   | { t: "error"; code: ErrorCode; message: string };
 
 // ---------- Field encoding ----------
@@ -161,6 +171,23 @@ export function sanitizeName(raw: unknown): string | null {
     .slice(0, MAX_NAME_LENGTH)
     .trim();
   return name.length > 0 ? name : null;
+}
+
+/**
+ * Cleans up a chat message: one line, uppercase like the rest of the game, only characters
+ * the pixel font has (printable ASCII and German umlauts), limited length.
+ */
+export function sanitizeChat(raw: unknown): string | null {
+  if (typeof raw !== "string") return null;
+  const text = raw
+    .replace(/\s+/g, " ")
+    .toUpperCase()
+    .replace(/[^\x20-\x7EÄÖÜ]/g, "")
+    .replace(/ +/g, " ")
+    .trim()
+    .slice(0, MAX_CHAT_LENGTH)
+    .trim();
+  return text.length > 0 ? text : null;
 }
 
 export function normalizeRoomCode(raw: unknown): string | null {
@@ -198,6 +225,8 @@ export function parseClientMessage(raw: string): ClientMessage | null {
       return typeof o.code === "string" && typeof o.id === "string" && typeof o.token === "string"
         ? { t: "rejoin", code: o.code, id: o.id, token: o.token }
         : null;
+    case "chat":
+      return typeof o.text === "string" ? { t: "chat", text: o.text } : null;
     case "setSpeed":
       return SPEEDS.includes(o.speed as Speed) ? { t: "setSpeed", speed: o.speed as Speed } : null;
     case "start":

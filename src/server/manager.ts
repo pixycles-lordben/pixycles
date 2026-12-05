@@ -167,6 +167,9 @@ export class RoomManager {
       case "setSpeed":
         s.room.setSpeed(s.playerId, msg.speed);
         return;
+      case "chat":
+        s.room.chat(s.playerId, msg.text, this.now());
+        return;
     }
   }
 

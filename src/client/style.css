@@ -203,3 +203,72 @@ body.playing #screen {
 #status[hidden] {
   display: none;
 }
+
+/* Chat panel beside the screen (or below it on narrow displays); its own pixel size
+   --px (set by the layout), so the font stays crisp and independent of the screen scale */
+body.chat-below {
+  flex-direction: column;
+}
+
+#chat {
+  --px: 2px;
+  display: flex;
+  flex-direction: column;
+  margin-left: calc(var(--px) * 8);
+  padding: calc(var(--px) * 4);
+  background: var(--bg);
+  color: var(--fg);
+  font-size: calc(var(--px) * 8);
+  line-height: 1;
+  box-shadow: inset 0 0 0 var(--px) var(--fg);
+}
+
+body.chat-below #chat {
+  margin-left: 0;
+  margin-top: calc(var(--px) * 8);
+}
+
+#chat[hidden] {
+  display: none;
+}
+
+#chat-mute {
+  white-space: pre;
+  overflow: hidden;
+}
+
+#chat-mute:not(:empty) {
+  margin-bottom: 0.5em;
+}
+
+#chat-log {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: none;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+#chat-log > div + div {
+  margin-top: calc(var(--px) * 2);
+}
+
+#chat-input {
+  width: 100%;
+  margin-top: 0.5em;
+}
+
+#chat-input::placeholder {
+  color: var(--fg);
+  opacity: 0.55;
+}
+
+/* A muted player: plain dim text instead of an inverted button */
+.btn.muted {
+  color: var(--fg);
+  background: transparent;
+  opacity: 0.55;
+  text-decoration: line-through;
+}

@@ -8,6 +8,7 @@ import {
   DEFAULT_SPEED,
   encodeCells,
   MAX_NAME_LENGTH,
+  sanitizeChat,
   sanitizeName,
   SPEED_FACTORS,
   type ErrorCode,
@@ -16,6 +17,7 @@ import {
   type Speed,
 } from "../shared/protocol.js";
 import type { FullConfig } from "./config.js";
+import { TokenBucket } from "./limits.js";
 
 /** A connection to a client, independent of the transport (a fake in tests). */
 export interface Connection {
@@ -53,6 +55,9 @@ const newToken = () => randomBytes(16).toString("hex");
 
 /** Late ticks are caught up, but at most this many per `update`. */
 const MAX_CATCH_UP_TICKS = 10;
+/** Chat: on average 1 message per second per player, short bursts of 3. */
+const CHAT_PER_SECOND = 1;
+const CHAT_BURST = 3;
 
 function sameToken(a: string, b: string): boolean {
   const x = Buffer.from(a);
@@ -82,6 +87,8 @@ export class Room {
   speed: Speed = DEFAULT_SPEED;
   /** Time of the next round tick while playing. */
   private nextTickAt = 0;
+  /** Chat rate limit per player. */
+  private readonly chatLimits = new Map<string, TokenBucket>();
   private nextId = 1;
   private botSeq = 0;
   /** Called after every finished round (metrics). */
@@ -188,6 +195,19 @@ export class Room {
   /** Round ticks per second at the chosen speed (1 cell per tick). */
   get tickRate(): number {
     return this.cfg.game.tickRate * SPEED_FACTORS[this.speed];
+  }
+
+  /** Relays a chat message to everybody in the room; nothing is stored. Only between rounds. */
+  chat(id: string, raw: unknown, now: number): void {
+    const m = this.requireMember(id);
+    if (this.phase !== "lobby" && this.phase !== "score")
+      throw new GameError("wrong_phase", "Chat is only open between rounds");
+    const text = sanitizeChat(raw);
+    if (!text) return;
+    let limit = this.chatLimits.get(id);
+    if (!limit) this.chatLimits.set(id, (limit = new TokenBucket(CHAT_PER_SECOND, CHAT_BURST, now)));
+    if (!limit.take(now)) throw new GameError("chat_too_fast", "Not so fast");
+    this.broadcast({ t: "chat", from: m.id, name: m.name, text });
   }
 
   setReady(id: string, ready: boolean): void {
